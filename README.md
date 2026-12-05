@@ -8,11 +8,11 @@ Whether your devices are on the **same Wi-Fi / Hotspot** or on **completely diff
 
 ## Download
 
-| Platform | Package / Store | Download |
+| Platform | Installer / Store | Download |
 | :--- | :--- | :--- |
 | **macOS** | Drag-to-Applications Installer (`.dmg`) | [Download AnyDrop-macOS.dmg](https://github.com/BulbulH/anydrop-universal-share/releases/latest/download/AnyDrop-macOS.dmg) |
-| **Windows** | Windows 10 / 11 Desktop (`.zip`) | [Download AnyDrop-Windows.zip](https://github.com/BulbulH/anydrop-universal-share/releases/latest/download/AnyDrop-Windows.zip) |
-| **Linux** | Linux x64 Bundle (`.tar.gz`) | [Download AnyDrop-Linux.tar.gz](https://github.com/BulbulH/anydrop-universal-share/releases/latest/download/AnyDrop-Linux.tar.gz) |
+| **Windows** | Windows 10 / 11 Setup Installer (`.exe`) | [Download AnyDrop-Windows-Setup.exe](https://github.com/BulbulH/anydrop-universal-share/releases/latest/download/AnyDrop-Windows-Setup.exe) |
+| **Linux** | Ubuntu / Debian Package Installer (`.deb`) | [Download AnyDrop-Linux.deb](https://github.com/BulbulH/anydrop-universal-share/releases/latest/download/AnyDrop-Linux.deb) |
 | **Android** | Google Play Store | [Get it on Google Play](https://play.google.com/store/apps/details?id=com.localchat.app) |
 | **Android (Direct APK)** | Universal APK (`.apk`) | [Download AnyDrop-Android.apk](https://github.com/BulbulH/anydrop-universal-share/releases/latest/download/AnyDrop-Android.apk) |
 | **iOS** | App Store *(Not uploaded yet)* | [iOS — Coming Soon](#ios-coming-soon) |
@@ -37,23 +37,22 @@ Whether your devices are on the **same Wi-Fi / Hotspot** or on **completely diff
 
 ### macOS (`.dmg`)
 1. Download **[AnyDrop-macOS.dmg](https://github.com/BulbulH/anydrop-universal-share/releases/latest/download/AnyDrop-macOS.dmg)**.
-2. Double-click the `.dmg` file to mount it.
+2. Double-click the `.dmg` file to open it.
 3. Drag **AnyDrop.app** onto the **Applications** folder shortcut inside the window.
 4. Open **AnyDrop** from Applications *(if macOS Gatekeeper asks on first launch, right-click → Open, or allow in System Settings → Privacy & Security)*.
 
-### Windows (`.zip`)
-1. Download **[AnyDrop-Windows.zip](https://github.com/BulbulH/anydrop-universal-share/releases/latest/download/AnyDrop-Windows.zip)**.
-2. Right-click → **Extract All...** to a folder.
-3. Run **`local_chat.exe`**.
+### Windows (`Setup.exe`)
+1. Download **[AnyDrop-Windows-Setup.exe](https://github.com/BulbulH/anydrop-universal-share/releases/latest/download/AnyDrop-Windows-Setup.exe)**.
+2. Double-click the installer and click **Install** to complete the setup wizard.
+3. Launch **AnyDrop - Universal Share** from the Start Menu or Desktop shortcut.
 
-### Linux (`.tar.gz`)
-1. Download **[AnyDrop-Linux.tar.gz](https://github.com/BulbulH/anydrop-universal-share/releases/latest/download/AnyDrop-Linux.tar.gz)**.
-2. Extract:
+### Linux (`.deb` for Ubuntu / Debian / Mint)
+1. Download **[AnyDrop-Linux.deb](https://github.com/BulbulH/anydrop-universal-share/releases/latest/download/AnyDrop-Linux.deb)**.
+2. Double-click the `.deb` file to open it in Software Center and click **Install**, or install via terminal:
    ```bash
-   mkdir -p AnyDrop && tar -xzf AnyDrop-Linux.tar.gz -C AnyDrop
-   cd AnyDrop
-   ./untitled1
+   sudo apt install ./AnyDrop-Linux.deb
    ```
+3. Launch **AnyDrop - Universal Share** from your Applications menu (or run `anydrop`).
 
 ### Android
 - Install via **[Google Play Store](https://play.google.com/store/apps/details?id=com.localchat.app)** or download **[AnyDrop-Android.apk](https://github.com/BulbulH/anydrop-universal-share/releases/latest/download/AnyDrop-Android.apk)** directly.
