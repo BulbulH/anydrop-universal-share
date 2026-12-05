@@ -10,11 +10,10 @@ Whether your devices are on the **same Wi-Fi / Hotspot** or on **completely diff
 
 | Platform | Installer / Store | Download |
 | :--- | :--- | :--- |
-| **macOS** | Drag-to-Applications Installer (`.dmg`) | [Download AnyDrop-macOS.dmg](https://github.com/BulbulH/anydrop-universal-share/releases/latest/download/AnyDrop-macOS.dmg) |
+| **Mac** | Drag-to-Applications Installer (`.dmg`) | [Download AnyDrop-macOS.dmg](https://github.com/BulbulH/anydrop-universal-share/releases/latest/download/AnyDrop-macOS.dmg) |
 | **Windows** | Windows 10 / 11 Setup Installer (`.exe`) | [Download AnyDrop-Windows-Setup.exe](https://github.com/BulbulH/anydrop-universal-share/releases/latest/download/AnyDrop-Windows-Setup.exe) |
 | **Linux** | Ubuntu / Debian Package Installer (`.deb`) | [Download AnyDrop-Linux.deb](https://github.com/BulbulH/anydrop-universal-share/releases/latest/download/AnyDrop-Linux.deb) |
 | **Android** | Google Play Store | [Get it on Google Play](https://play.google.com/store/apps/details?id=com.localchat.app) |
-| **Android (Direct APK)** | Universal APK (`.apk`) | [Download AnyDrop-Android.apk](https://github.com/BulbulH/anydrop-universal-share/releases/latest/download/AnyDrop-Android.apk) |
 | **iOS** | App Store *(Not uploaded yet)* | [iOS — Coming Soon](#ios-coming-soon) |
 
 > **All Releases:** [View all releases](https://github.com/BulbulH/anydrop-universal-share/releases)
@@ -29,17 +28,17 @@ Whether your devices are on the **same Wi-Fi / Hotspot** or on **completely diff
 - **Voice Messages:** Record and send voice messages directly from the chat bar with built-in inline audio playback, scrubbable progress bar, and duration display.
 - **Drag & Drop + Multi-File Sharing:** Drag and drop files onto the desktop window or share directly from Android's system share sheet.
 - **Transfer Approval & Device Management:** Control whether incoming transfers require approval, remember trusted devices, customize your download folder, and optionally enable **Auto-start** on desktop.
-- **In-App Download & QR Center:** Open the menu → **Download Apps** to share direct download links or QR codes for installing AnyDrop on other devices.
+- **In-App Download & QR Center:** Open the menu → **Download Apps** or scan the **Download on Other Devices** QR code on the home screen.
 
 ---
 
 ## Installation Guide
 
-### macOS (`.dmg`)
+### Mac (`.dmg`)
 1. Download **[AnyDrop-macOS.dmg](https://github.com/BulbulH/anydrop-universal-share/releases/latest/download/AnyDrop-macOS.dmg)**.
 2. Double-click the `.dmg` file to open it.
 3. Drag **AnyDrop.app** onto the **Applications** folder shortcut inside the window.
-4. Open **AnyDrop** from Applications *(if macOS Gatekeeper asks on first launch, right-click → Open, or allow in System Settings → Privacy & Security)*.
+4. Open **AnyDrop** from Applications *(on first launch, if macOS Gatekeeper asks, go to System Settings → Privacy & Security → Open Anyway)*.
 
 ### Windows (`Setup.exe`)
 1. Download **[AnyDrop-Windows-Setup.exe](https://github.com/BulbulH/anydrop-universal-share/releases/latest/download/AnyDrop-Windows-Setup.exe)**.
@@ -55,7 +54,7 @@ Whether your devices are on the **same Wi-Fi / Hotspot** or on **completely diff
 3. Launch **AnyDrop - Universal Share** from your Applications menu (or run `anydrop`).
 
 ### Android
-- Install via **[Google Play Store](https://play.google.com/store/apps/details?id=com.localchat.app)** or download **[AnyDrop-Android.apk](https://github.com/BulbulH/anydrop-universal-share/releases/latest/download/AnyDrop-Android.apk)** directly.
+- Install from **[Google Play Store](https://play.google.com/store/apps/details?id=com.localchat.app)**.
 
 ### iOS (Coming Soon)
 - iOS build is planned for a future release and is not available for download yet.
