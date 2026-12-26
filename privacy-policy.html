@@ -81,37 +81,52 @@
     </div>
 
     <div class="highlight">
-      <strong>Our Core Promise:</strong> AnyDrop does <strong>NOT</strong> collect, store, read, or sell your personal data, files, photos, videos, text messages, or voice notes on any server. Everything you share stays strictly between your devices.
+      <strong>Our Core Promise:</strong> AnyDrop does <strong>NOT</strong> collect, store, read, or sell your personal files, photos, videos, text messages, or voice notes on any server. Shared content is transmitted directly between your devices.
     </div>
 
     <h2>1. How Your Data Is Sent &amp; Handled</h2>
     <ul>
       <li><strong>Same Wi-Fi / Hotspot (Local Mode):</strong> Devices discover each other over local mDNS (Bonjour) and transfer files, voice messages, and text directly over your local network. Zero data leaves your Wi-Fi or hotspot.</li>
-      <li><strong>Different Networks (Online Peer-to-Peer Mode):</strong> When devices are on separate networks (such as Wi-Fi and Mobile Data), AnyDrop uses an ephemeral zero-storage signaling relay (<code>localchat-server</code>) solely to exchange connection handshakes and text relays in real time. Files, media, and voice notes are transferred directly device-to-device via encrypted WebRTC (with STUN/TURN fallback when required by strict firewalls).</li>
+      <li><strong>Different Networks (Online Peer-to-Peer Mode):</strong> When devices are on separate networks (such as Wi-Fi and Mobile Data), AnyDrop uses an ephemeral zero-storage signaling relay solely to exchange connection handshakes and real-time text relays. Files, media, and voice notes are transferred directly device-to-device via encrypted WebRTC (DTLS), using STUN/TURN relay infrastructure only when required by strict firewalls (encrypted in transit so relay servers cannot read your files).</li>
       <li><strong>No Server Storage:</strong> Our signaling server does not maintain any database of users, message histories, or shared files. All chat history and received files are stored locally on your own device only, under your control.</li>
       <li><strong>Anonymous Connection Count:</strong> The signaling server maintains only a simple, anonymous aggregate connection counter to monitor server health—with zero personal identifiers attached.</li>
     </ul>
 
-    <h2>2. Permissions We Request &amp; Why</h2>
+    <h2>2. Advertising (Google AdMob)</h2>
+    <p>To keep core features free, AnyDrop may display advertisements served by <strong>Google AdMob</strong>:</p>
+    <ul>
+      <li>Google AdMob and its advertising partners may collect and use device identifiers (such as the Google Advertising ID / IDFA), approximate location (derived from IP), app interaction data, and diagnostic data to serve personalized or non-personalized ads, measure ad performance, and prevent fraud.</li>
+      <li>You can opt out of personalized advertising or reset your Advertising ID at any time in your device's <strong>Settings &rarr; Google &rarr; Ads</strong> (Android) or <strong>Privacy &amp; Security &rarr; Tracking</strong> (iOS).</li>
+      <li>For more information on how Google uses data, please review <a href="https://policies.google.com/technologies/ads" target="_blank" rel="noopener">Google's Advertising &amp; Privacy Policy</a>.</li>
+    </ul>
+
+    <h2>3. In-App Subscriptions &amp; Purchases</h2>
+    <p>AnyDrop may offer optional paid subscriptions or premium upgrades (such as ad-free experience or pro features) processed through <strong>Google Play Billing</strong> (Android) or the <strong>Apple App Store</strong>:</p>
+    <ul>
+      <li>All payment transactions are handled exclusively by Google Play or Apple. We do <strong>not</strong> collect, process, or store your credit card numbers, bank details, or billing addresses.</li>
+      <li>We only receive an anonymous purchase/subscription status token from Google Play / Apple to verify and unlock your premium access.</li>
+    </ul>
+
+    <h2>4. Permissions We Request &amp; Why</h2>
     <p>AnyDrop follows strict least-privilege rules and explains permissions before requesting them:</p>
     <ul>
       <li><strong>Files &amp; Media Access:</strong> Used temporarily only when you explicitly select photos, videos, audio, or documents to send, or when saving files you choose to receive into your device's Downloads/AnyDrop folder. We never scan or upload your gallery in the background.</li>
       <li><strong>Camera:</strong> Used solely when you open the QR scanner to pair with another device.</li>
-      <li><strong>Microphone:</strong> Used solely while you actively hold/tap to record a voice message.</li>
+      <li><strong>Microphone:</strong> Used solely while you actively record a voice message.</li>
       <li><strong>Local Network / Wi-Fi:</strong> Used to discover nearby AnyDrop devices on the same Wi-Fi or hotspot.</li>
     </ul>
 
-    <h2>3. Security</h2>
+    <h2>5. Third-Party Services &amp; Security Disclaimer</h2>
     <ul>
-      <li>All online peer-to-peer WebRTC DataChannels use DTLS encryption in transit, and relay signaling runs over HTTPS/WSS (TLS).</li>
-      <li>You control incoming transfers with the <strong>Require Approval</strong> setting—no file is accepted without your permission unless you explicitly mark a device as trusted.</li>
+      <li>Online signaling, STUN/TURN relays, Google AdMob, and app store billing rely on third-party cloud infrastructure. We are not responsible for third-party service outages, network interruptions, or the independent privacy practices of third-party providers.</li>
+      <li>While we use encrypted WebRTC DataChannels (DTLS) and TLS-secured signaling for online transfers, no wireless or internet network is 100% immune to risk. You are responsible for keeping your device and local Wi-Fi network secure and for only accepting transfers from trusted devices.</li>
     </ul>
 
-    <h2>4. Children's Privacy</h2>
-    <p>AnyDrop does not knowingly collect personal information from anyone, including children under 13.</p>
+    <h2>6. Children's Privacy</h2>
+    <p>AnyDrop does not knowingly collect personal information from children under 13 (or the applicable age of consent in your region).</p>
 
-    <h2>5. Changes &amp; Contact</h2>
-    <p>We may update this Privacy Policy as the app evolves. For questions or support, please visit our official release repository: <a href="https://github.com/BulbulH/anydrop-universal-share" target="_blank" rel="noopener">github.com/BulbulH/anydrop-universal-share</a>.</p>
+    <h2>7. Changes &amp; Contact</h2>
+    <p>We may update this Privacy Policy from time to time. Continued use of the app after updates constitutes acceptance of the revised policy. For questions or support, visit: <a href="https://github.com/BulbulH/anydrop-universal-share" target="_blank" rel="noopener">github.com/BulbulH/anydrop-universal-share</a>.</p>
 
     <footer>
       &copy; 2026 AnyDrop - Universal Share (apps.appanda.anydrop). All rights reserved.
