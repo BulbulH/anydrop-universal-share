@@ -13,7 +13,7 @@ Whether your devices are on the **same Wi-Fi / Hotspot** or on **completely diff
 | **Mac** | Drag-to-Applications Installer (`.dmg`) | [Download AnyDrop-macOS.dmg](https://github.com/BulbulH/anydrop-universal-share/releases/latest/download/AnyDrop-macOS.dmg) |
 | **Windows** | Windows 10 / 11 Setup Installer (`.exe`) | [Download AnyDrop-Windows-Setup.exe](https://github.com/BulbulH/anydrop-universal-share/releases/latest/download/AnyDrop-Windows-Setup.exe) |
 | **Linux** | Ubuntu / Debian Package Installer (`.deb`) | [Download AnyDrop-Linux.deb](https://github.com/BulbulH/anydrop-universal-share/releases/latest/download/AnyDrop-Linux.deb) |
-| **Android** | Google Play Store | [Get it on Google Play](https://play.google.com/store/apps/details?id=com.localchat.app) |
+| **Android** | Google Play Store | [Get it on Google Play](https://play.google.com/store/apps/details?id=apps.appanda.anydrop) |
 | **iOS** | App Store *(Not uploaded yet)* | [iOS — Coming Soon](#ios-coming-soon) |
 
 > **All Releases:** [View all releases](https://github.com/BulbulH/anydrop-universal-share/releases)
@@ -54,7 +54,7 @@ Whether your devices are on the **same Wi-Fi / Hotspot** or on **completely diff
 3. Launch **AnyDrop - Universal Share** from your Applications menu (or run `anydrop`).
 
 ### Android
-- Install from **[Google Play Store](https://play.google.com/store/apps/details?id=com.localchat.app)**.
+- Install from **[Google Play Store](https://play.google.com/store/apps/details?id=apps.appanda.anydrop)**.
 
 ### iOS (Coming Soon)
 - iOS build is planned for a future release and is not available for download yet.
