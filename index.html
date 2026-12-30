@@ -1273,29 +1273,39 @@
     });
 
     socket.on('webrtc_offer', async (data) => {
-      const peer = getOrCreatePeer(data.from);
-      await peer.init(false);
-      await peer.pc.setRemoteDescription(new RTCSessionDescription({ type: data.type, sdp: data.sdp }));
-      peer.remoteDescSet = true;
-      await peer.flushCandidates();
-      const answer = await peer.pc.createAnswer();
-      await peer.pc.setLocalDescription(answer);
-      socket.emit('webrtc_answer', { to: data.from, from: myId, sdp: answer.sdp, type: answer.type });
+      try {
+        const peer = getOrCreatePeer(data.from);
+        await peer.init(false);
+        await peer.pc.setRemoteDescription(new RTCSessionDescription({ type: data.type, sdp: data.sdp }));
+        peer.remoteDescSet = true;
+        await peer.flushCandidates();
+        const answer = await peer.pc.createAnswer();
+        await peer.pc.setLocalDescription(answer);
+        socket.emit('webrtc_answer', { to: data.from, from: myId, sdp: answer.sdp, type: answer.type });
+      } catch (err) {
+        console.error('webrtc_offer error:', err);
+      }
     });
 
     socket.on('webrtc_answer', async (data) => {
-      const peer = webrtcPeers[data.from];
-      if (!peer || !peer.pc) return;
-      await peer.pc.setRemoteDescription(new RTCSessionDescription({ type: data.type, sdp: data.sdp }));
-      peer.remoteDescSet = true;
-      await peer.flushCandidates();
+      try {
+        const peer = webrtcPeers[data.from];
+        if (!peer || !peer.pc || peer.pc.signalingState !== 'have-local-offer') return;
+        await peer.pc.setRemoteDescription(new RTCSessionDescription({ type: data.type, sdp: data.sdp }));
+        peer.remoteDescSet = true;
+        await peer.flushCandidates();
+      } catch (err) {
+        console.error('webrtc_answer error:', err);
+      }
     });
 
     socket.on('webrtc_candidate', async (data) => {
-      const peer = getOrCreatePeer(data.from);
-      const cand = new RTCIceCandidate({ candidate: data.candidate, sdpMid: data.sdpMid, sdpMLineIndex: data.sdpMLineIndex });
-      if (!peer.pc || !peer.remoteDescSet) peer.pendingCandidates.push(cand);
-      else { try { await peer.pc.addIceCandidate(cand); } catch (_) {} }
+      try {
+        const peer = getOrCreatePeer(data.from);
+        const cand = new RTCIceCandidate({ candidate: data.candidate, sdpMid: data.sdpMid, sdpMLineIndex: data.sdpMLineIndex });
+        if (!peer.pc || !peer.remoteDescSet) peer.pendingCandidates.push(cand);
+        else { await peer.pc.addIceCandidate(cand); }
+      } catch (_) {}
     });
 
     function sendPairHello(toId, isAck = false) {
@@ -1307,20 +1317,39 @@
     }
 
     // =========================================================
-    // 5. WebRTC P2P Engine
+    // 5. WebRTC P2P Engine (Session-isolated, Backpressure-safe)
     // =========================================================
     function getOrCreatePeer(peerId) {
       if (!webrtcPeers[peerId]) {
         webrtcPeers[peerId] = {
-          pc: null, dc: null, remoteDescSet: false, pendingCandidates: [], openResolve: null, openPromise: null, incoming: null,
+          pc: null, dc: null, sessionSeq: 0, remoteDescSet: false, pendingCandidates: [],
+          openResolve: null, openPromise: null, incoming: null, rxQueue: Promise.resolve(),
+          txLock: Promise.resolve(),
           async init(isInitiator) {
-            if (this.dc) { try { this.dc.close(); } catch (_) {} }
-            if (this.pc) { try { this.pc.close(); } catch (_) {} }
+            const mySeq = ++this.sessionSeq;
+            // Detach ALL handlers from old DC/PC BEFORE closing so stale onclose NEVER kills the new session!
+            if (this.dc) {
+              const oldDc = this.dc;
+              oldDc.onopen = oldDc.onclose = oldDc.onerror = oldDc.onmessage = oldDc.onbufferedamountlow = null;
+              try { oldDc.close(); } catch (_) {}
+              this.dc = null;
+            }
+            if (this.pc) {
+              const oldPc = this.pc;
+              oldPc.onicecandidate = oldPc.ondatachannel = oldPc.onconnectionstatechange = null;
+              try { oldPc.close(); } catch (_) {}
+              this.pc = null;
+            }
             this.remoteDescSet = false;
             this.pendingCandidates = [];
+            this.incoming = null;
+            this.rxQueue = Promise.resolve();
             this.openPromise = new Promise((res) => { this.openResolve = res; });
-            this.pc = new RTCPeerConnection(ICE_CONFIG);
-            this.pc.onicecandidate = (e) => {
+
+            const pc = new RTCPeerConnection(ICE_CONFIG);
+            this.pc = pc;
+            pc.onicecandidate = (e) => {
+              if (this.sessionSeq !== mySeq) return;
               if (e.candidate) {
                 socket.emit('webrtc_candidate', {
                   to: peerId, from: myId,
@@ -1328,15 +1357,55 @@
                 });
               }
             };
-            this.pc.ondatachannel = (e) => { this.dc = e.channel; this.setupDataChannel(); };
-            if (isInitiator) { this.dc = this.pc.createDataChannel('localchat_data'); this.setupDataChannel(); }
+            pc.onconnectionstatechange = () => {
+              if (this.sessionSeq !== mySeq) return;
+              if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+                if (this.openResolve) { const r = this.openResolve; this.openResolve = null; r(false); }
+              }
+            };
+            pc.ondatachannel = (e) => {
+              if (this.sessionSeq !== mySeq) return;
+              this.dc = e.channel;
+              this.setupDataChannel(e.channel, mySeq);
+            };
+            if (isInitiator) {
+              const dc = pc.createDataChannel('localchat_data', { ordered: true });
+              this.dc = dc;
+              this.setupDataChannel(dc, mySeq);
+            }
           },
-          setupDataChannel() {
-            this.dc.binaryType = 'arraybuffer';
-            this.dc.onopen = () => { if (this.openResolve) this.openResolve(true); };
-            this.dc.onclose = () => { if (this.openResolve) this.openResolve(false); };
-            this.dc.onerror = () => { if (this.openResolve) this.openResolve(false); };
-            this.dc.onmessage = (e) => (typeof e.data === 'string' ? handleDcText(peerId, e.data) : handleDcBinary(peerId, e.data));
+          setupDataChannel(dc, mySeq) {
+            dc.binaryType = 'arraybuffer';
+            dc.bufferedAmountLowThreshold = 64 * 1024;
+            dc.onopen = () => {
+              if (this.sessionSeq !== mySeq) return;
+              if (this.openResolve) { const r = this.openResolve; this.openResolve = null; r(true); }
+            };
+            dc.onclose = () => {
+              if (this.sessionSeq !== mySeq) return;
+              if (this.openResolve) { const r = this.openResolve; this.openResolve = null; r(false); }
+            };
+            dc.onerror = () => {
+              if (this.sessionSeq !== mySeq) return;
+              if (this.openResolve) { const r = this.openResolve; this.openResolve = null; r(false); }
+            };
+            dc.onmessage = (e) => {
+              if (this.sessionSeq !== mySeq) return;
+              const payload = e.data;
+              // Serialize every incoming text/binary/Blob frame so file_end NEVER overtakes a chunk!
+              this.rxQueue = this.rxQueue.then(async () => {
+                if (this.sessionSeq !== mySeq) return;
+                if (typeof payload === 'string') {
+                  handleDcText(peerId, payload);
+                } else {
+                  let ab = null;
+                  if (payload instanceof ArrayBuffer) ab = payload;
+                  else if (payload instanceof Blob) ab = await payload.arrayBuffer();
+                  else if (ArrayBuffer.isView(payload)) ab = payload.buffer.slice(payload.byteOffset, payload.byteOffset + payload.byteLength);
+                  if (ab) handleDcBinary(peerId, ab);
+                }
+              }).catch((err) => console.error('rxQueue error:', err));
+            };
           },
           async flushCandidates() {
             for (const c of this.pendingCandidates) { try { await this.pc.addIceCandidate(c); } catch (_) {} }
@@ -1477,7 +1546,15 @@
         addChatMessage(peerId, { id: msgId, isSender: true, fileName: file.name, fileSize: file.size, progress: 0, speedMBps: 0, status: 'waiting' });
       });
 
-      pendingOutgoingBatches[transferId] = { peerId, batch };
+      const timeoutId = setTimeout(() => {
+        if (pendingOutgoingBatches[transferId]) {
+          delete pendingOutgoingBatches[transferId];
+          batch.forEach((b) => updateChatMessage(peerId, b.msgId, { status: 'failed' }));
+          showToast('No response from receiver (offline or approval timed out).');
+        }
+      }, 30000);
+
+      pendingOutgoingBatches[transferId] = { peerId, batch, timeoutId };
       socket.emit('send_message', {
         to: peerId, from: myId,
         payload: { type: 'transfer_request', data: { transferId, senderName: myName, files: batch.map((b) => ({ id: b.msgId, name: b.file.name, size: b.file.size })), message: null } }
@@ -1487,6 +1564,7 @@
     async function handleTransferResponse(fromId, transferId, accepted) {
       const entry = pendingOutgoingBatches[transferId];
       if (!entry) return;
+      clearTimeout(entry.timeoutId);
       delete pendingOutgoingBatches[transferId];
       if (!accepted) {
         entry.batch.forEach((b) => updateChatMessage(fromId, b.msgId, { status: 'declined' }));
@@ -1494,21 +1572,41 @@
         return;
       }
       const peer = getOrCreatePeer(fromId);
-      await peer.init(true);
-      const offer = await peer.pc.createOffer();
-      await peer.pc.setLocalDescription(offer);
-      socket.emit('webrtc_offer', { to: fromId, from: myId, sdp: offer.sdp, type: offer.type });
+      // Serialize outgoing batches per peer so a 2nd send never kills an active transfer mid-flight!
+      peer.txLock = peer.txLock.then(async () => {
+        await peer.init(true);
+        const offer = await peer.pc.createOffer();
+        await peer.pc.setLocalDescription(offer);
+        socket.emit('webrtc_offer', { to: fromId, from: myId, sdp: offer.sdp, type: offer.type });
 
-      if (!(await peer.waitForOpen(25000))) {
+        if (!(await peer.waitForOpen(25000))) {
+          entry.batch.forEach((b) => updateChatMessage(fromId, b.msgId, { status: 'failed' }));
+          showToast('P2P connection failed (NAT/Firewall).');
+          return;
+        }
+        for (const item of entry.batch) {
+          updateChatMessage(fromId, item.msgId, { status: 'sending', progress: 0 });
+          const ok = await sendSingleFileOverDc(peer.dc, item.file, item.msgId, (progress, speedMBps) => updateChatMessage(fromId, item.msgId, { progress, speedMBps }));
+          updateChatMessage(fromId, item.msgId, { status: ok ? 'completed' : 'failed', progress: ok ? 1 : 0 });
+          await new Promise((r) => setTimeout(r, 80));
+        }
+      }).catch((err) => {
+        console.error('txLock error:', err);
         entry.batch.forEach((b) => updateChatMessage(fromId, b.msgId, { status: 'failed' }));
-        showToast('P2P connection failed (NAT/Firewall).');
-        return;
-      }
-      for (const item of entry.batch) {
-        updateChatMessage(fromId, item.msgId, { status: 'sending', progress: 0 });
-        const ok = await sendSingleFileOverDc(peer.dc, item.file, item.msgId, (progress, speedMBps) => updateChatMessage(fromId, item.msgId, { progress, speedMBps }));
-        updateChatMessage(fromId, item.msgId, { status: ok ? 'completed' : 'failed', progress: ok ? 1 : 0 });
-      }
+      });
+    }
+
+    function waitForBufferDrain(dc, targetBytes) {
+      return new Promise((resolve) => {
+        if (!dc || dc.readyState !== 'open') return resolve(false);
+        if (dc.bufferedAmount <= targetBytes) return resolve(true);
+        const check = () => {
+          if (!dc || dc.readyState !== 'open') return resolve(false);
+          if (dc.bufferedAmount <= targetBytes) return resolve(true);
+          setTimeout(check, 15);
+        };
+        setTimeout(check, 15);
+      });
     }
 
     async function sendSingleFileOverDc(dc, file, messageId, onProgress) {
@@ -1520,13 +1618,17 @@
       try {
         while (offset < file.size) {
           if (dc.readyState !== 'open') return false;
-          while (dc.bufferedAmount > MAX_BUFFERED) {
-            await new Promise((r) => setTimeout(r, 15));
-            if (dc.readyState !== 'open') return false;
+          if (dc.bufferedAmount > MAX_BUFFERED) {
+            const ok = await waitForBufferDrain(dc, 64 * 1024);
+            if (!ok) return false;
           }
           const buf = await file.slice(offset, offset + CHUNK_SIZE).arrayBuffer();
           dc.send(buf);
           offset += buf.byteLength;
+          // Gentle pacing every 4 chunks (64 KB) so mobile flutter_webrtc SCTP never drops file_end
+          if ((offset / CHUNK_SIZE) % 4 === 0) {
+            await new Promise((r) => setTimeout(r, 2));
+          }
           const now = performance.now();
           const dt = now - lastUiTime;
           if (dt >= 120 || offset >= file.size) {
@@ -1535,9 +1637,16 @@
             lastBytes = offset;
           }
         }
+        // Drain all buffered binary chunks BEFORE sending file_end!
+        if (!(await waitForBufferDrain(dc, 0))) return false;
         dc.send(JSON.stringify({ type: 'file_end', messageId, fileName: file.name, size: file.size }));
+        // Wait until file_end itself is flushed out of the SCTP send buffer!
+        await waitForBufferDrain(dc, 0);
         return true;
-      } catch (_) { return false; }
+      } catch (err) {
+        console.error('sendSingleFileOverDc error:', err);
+        return false;
+      }
     }
 
     // =========================================================
