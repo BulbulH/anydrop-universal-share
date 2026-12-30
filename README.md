@@ -1,20 +1,27 @@
 # AnyDrop - Universal Share
 
-**AnyDrop - Universal Share** is a fast, modern, cross-platform file, text, and voice sharing application designed to work seamlessly across **macOS, Windows, Linux, and Android** *(iOS coming soon)*.
+**AnyDrop - Universal Share** is a fast, modern, private, cross-platform file, text, and voice sharing application designed to work seamlessly across **Android, iOS (Web App), Web Browsers, macOS, Windows, and Linux**.
 
-Whether your devices are on the **same Wi-Fi / Hotspot** or on **completely different networks (e.g., Wi-Fi & Mobile Data)**, AnyDrop automatically chooses the fastest and most reliable connection path.
+Whether your devices are on the **same Wi-Fi / Hotspot** or on **completely different networks (e.g., Wi-Fi & Mobile Data)**, AnyDrop automatically chooses the fastest and most reliable connection path — with **zero server storage**.
+
+---
+
+## Launch Web App (iOS & Any Browser)
+
+> **Apple iOS & Web Support Enabled!**
+> Open **[AnyDrop Web App](https://bulbulh.github.io/anydrop-universal-share/)** in Safari or Chrome on iPhone, iPad, or any desktop/mobile browser to share files and messages directly **Web ↔ App** and **Web ↔ Web** — and tap **Install / Add to Home Screen** to install it as an app!
 
 ---
 
 ## Download
 
-| Platform | Installer / Store | Download |
+| Platform | Installer / Store | Download / Launch |
 | :--- | :--- | :--- |
+| **iOS & Web (PWA)** | **Web App Support Enabled** *(Install on iPhone/iPad/Browser)* | **[Open AnyDrop Web App](https://bulbulh.github.io/anydrop-universal-share/)** |
 | **Mac** | Drag-to-Applications Installer (`.dmg`) | [Download AnyDrop-macOS.dmg](https://github.com/BulbulH/anydrop-universal-share/releases/latest/download/AnyDrop-macOS.dmg) |
 | **Windows** | Windows 10 / 11 Setup Installer (`.exe`) | [Download AnyDrop-Windows-Setup.exe](https://github.com/BulbulH/anydrop-universal-share/releases/latest/download/AnyDrop-Windows-Setup.exe) |
 | **Linux** | Ubuntu / Debian Package Installer (`.deb`) | [Download AnyDrop-Linux.deb](https://github.com/BulbulH/anydrop-universal-share/releases/latest/download/AnyDrop-Linux.deb) |
 | **Android** | Google Play Store | [Get it on Google Play](https://play.google.com/store/apps/details?id=apps.appanda.anydrop) |
-| **iOS** | App Store *(Not uploaded yet)* | [iOS — Coming Soon](#ios-coming-soon) |
 
 > **All Releases:** [View all releases](https://github.com/BulbulH/anydrop-universal-share/releases)
 
@@ -22,22 +29,30 @@ Whether your devices are on the **same Wi-Fi / Hotspot** or on **completely diff
 
 ## Key Features
 
-- **Same Wi-Fi & Hotspot (Zero Internet Required):** Automatic local device discovery via mDNS (`Bonjour`) and ultra-fast direct local HTTP transfers.
-- **Cross-Network Internet Sharing (QR Code Pairing):** On different networks (e.g., Mac on Wi-Fi and Phone on Mobile Data)? Tap **Add Device** and scan the QR code once—both devices pair automatically over the internet.
-- **Peer-to-Peer (WebRTC + STUN/TURN):** Files, media, and voice messages transfer directly peer-to-peer with automatic STUN/TURN fallback for strict firewalls and mobile carriers.
-- **Voice Messages:** Record and send voice messages directly from the chat bar with built-in inline audio playback, scrubbable progress bar, and duration display.
-- **Drag & Drop + Multi-File Sharing:** Drag and drop files onto the desktop window or share directly from Android's system share sheet.
-- **Transfer Approval & Device Management:** Control whether incoming transfers require approval, remember trusted devices, customize your download folder, and optionally enable **Auto-start** on desktop.
-- **In-App Download & QR Center:** Open the menu → **Download Apps** or scan the **Download on Other Devices** QR code on the home screen.
+- **True Cross-Platform (Android, iOS Web, Web, Mac, Windows, Linux):** Share files, photos, videos, documents, and text between native apps and browsers effortlessly.
+- **Installable Web App (PWA) for iOS & Browsers:** Open [https://bulbulh.github.io/anydrop-universal-share/](https://bulbulh.github.io/anydrop-universal-share/) on iPhone/iPad (Safari or Chrome) and tap **Share → Add to Home Screen** (or **Install App** on Chrome/Edge) to use it just like a native app.
+- **Same Wi-Fi & Hotspot (Zero Internet Required on Native Apps):** Automatic local device discovery via mDNS (`Bonjour`) and ultra-fast direct local HTTP transfers.
+- **Cross-Network Internet Sharing (QR Code Pairing):** On different networks (e.g., Mac on Wi-Fi and iPhone/Android on Mobile Data)? Tap **Add Device** and scan the QR code once — both devices pair automatically over encrypted WebRTC P2P.
+- **Peer-to-Peer (WebRTC + STUN/TURN):** Files and messages transfer directly device-to-device with zero server storage.
+- **Voice Messages, Multi-File Batching & Smart Media Grouping:** Send voice notes, drag & drop multiple files, and view grouped media galleries.
+- **Transfer Approval & Scheduled Auto-Retry:** Control incoming file approvals and schedule auto-send when a peer is offline.
 
 ---
 
 ## Installation Guide
 
+### iOS (iPhone & iPad) & Web Browsers *(Web Support Enabled)* {#ios}
+1. Open **[https://bulbulh.github.io/anydrop-universal-share/](https://bulbulh.github.io/anydrop-universal-share/)** in **Safari** or **Chrome** on your iPhone/iPad.
+2. To install it as an app on your Home Screen:
+   - **Safari:** Tap the **Share** button (`↑` in a box) → select **Add to Home Screen** → tap **Add**.
+   - **Chrome (iOS):** Tap the **Share** icon in the address bar → select **Add to Home Screen** → tap **Add**.
+   - **Chrome / Edge (Android / Desktop):** Click the **Install App** button in the top bar.
+3. Scan any AnyDrop app's QR code (or show your Web QR code) to connect and transfer files instantly — **Web ↔ App** and **Web ↔ Web**!
+
 ### Mac (`.dmg`)
 1. Download **[AnyDrop-macOS.dmg](https://github.com/BulbulH/anydrop-universal-share/releases/latest/download/AnyDrop-macOS.dmg)**.
 2. Double-click the `.dmg` file to open it.
-3. Drag **AnyDrop.app** onto the **Applications** folder shortcut inside the window.
+3. Drag **AnyDrop - Universal Share.app** onto the **Applications** folder shortcut inside the window.
 4. Open **AnyDrop** from Applications *(on first launch, if macOS Gatekeeper asks, go to System Settings → Privacy & Security → Open Anyway)*.
 
 ### Windows (`Setup.exe`)
@@ -56,14 +71,8 @@ Whether your devices are on the **same Wi-Fi / Hotspot** or on **completely diff
 ### Android
 - Install from **[Google Play Store](https://play.google.com/store/apps/details?id=apps.appanda.anydrop)**.
 
-### iOS (Coming Soon)
-- iOS build is planned for a future release and is not available for download yet.
-
 ---
 
-## How to Use
-
-1. Open **AnyDrop - Universal Share** on both devices.
-2. **Same Wi-Fi / Hotspot:** Wait a few seconds for nearby devices to appear automatically, then tap the device avatar.
-3. **Different Networks (Internet):** Tap **Add Device**, open **My QR** on one device, and scan it with **Scan** on the other device.
-4. Send text messages, record **voice messages** using the mic button, or attach/drop files to share instantly!
+## Legal
+- [Privacy Policy](https://bulbulh.github.io/anydrop-universal-share/privacy-policy.html)
+- [Terms & Conditions](https://bulbulh.github.io/anydrop-universal-share/terms-and-conditions.html)

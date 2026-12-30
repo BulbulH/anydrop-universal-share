@@ -1,0 +1,1883 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>AnyDrop Web — Universal Share (iOS &amp; Browser)</title>
+  <meta name="description" content="AnyDrop Web App: Fast, private, zero-storage P2P file & text sharing across iOS, Android, Mac, Windows, Linux & Web." />
+  <meta name="theme-color" content="#6366f1" />
+
+  <!-- PWA & iOS Home Screen App Support -->
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="AnyDrop" />
+  <meta name="mobile-web-app-capable" content="yes" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&family=Poppins:wght@600;700&display=swap" rel="stylesheet" />
+
+  <!-- Socket.IO v4, QR Code Generator & Camera QR Scanner -->
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+  <style>
+    :root {
+      --primary: #6366f1;
+      --primary-dark: #4f46e5;
+      --accent: #06b6d4;
+      --bg: #f4f6fb;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: rgba(15, 23, 42, 0.09);
+      --success: #10b981;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --shadow: 0 10px 30px rgba(15, 23, 42, 0.07);
+      --radius: 18px;
+    }
+
+    body.dark {
+      --bg: #0b0e17;
+      --surface: #141927;
+      --surface-2: #1d2438;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: rgba(255, 255, 255, 0.09);
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+    }
+
+    h1, h2, h3, .brand-title { font-family: 'Poppins', sans-serif; margin: 0; }
+
+    /* App Layout */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      max-width: 1200px;
+      margin: 0 auto;
+      background: var(--bg);
+    }
+
+    /* Install Banner */
+    .install-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 16px;
+      background: linear-gradient(135deg, var(--primary), #8b5cf6);
+      color: #fff;
+      font-size: 13px;
+    }
+    .install-banner.show { display: flex; }
+    .install-banner-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .install-banner-left img { width: 32px; height: 32px; border-radius: 8px; flex-shrink: 0; }
+    .install-banner-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .btn-install-now {
+      background: #fff;
+      color: var(--primary-dark);
+      border: none;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .btn-dismiss {
+      background: rgba(255,255,255,0.2);
+      color: #fff;
+      border: none;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    /* Top Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .brand img { width: 34px; height: 34px; border-radius: 10px; }
+    .brand-title { font-size: 16px; font-weight: 700; line-height: 1.15; }
+    .brand-sub {
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--warning);
+      display: inline-block;
+    }
+    .status-dot.online { background: var(--success); box-shadow: 0 0 0 3px rgba(16,185,129,0.2); }
+    .status-dot.offline { background: var(--danger); }
+
+    .topbar-actions { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 11px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s, background 0.15s;
+      white-space: nowrap;
+    }
+    .icon-btn:active { transform: scale(0.96); }
+    .icon-btn.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .icon-btn.install-pill {
+      background: rgba(99, 102, 241, 0.12);
+      border-color: rgba(99, 102, 241, 0.35);
+      color: var(--primary);
+    }
+
+    /* Main Workspace */
+    .workspace {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* Sidebar (Devices) */
+    .sidebar {
+      width: 310px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+    .sidebar-section {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .my-device-card {
+      background: linear-gradient(135deg, rgba(99,102,241,0.12), rgba(6,182,212,0.1));
+      border: 1px solid rgba(99,102,241,0.22);
+      border-radius: 14px;
+      padding: 12px;
+    }
+    .my-device-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .my-device-name {
+      font-weight: 600;
+      font-size: 14px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .my-device-id {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      word-break: break-all;
+    }
+    .mini-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .mini-btn {
+      flex: 1;
+      padding: 7px 8px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .mini-btn.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    .device-list-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .device-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .device-item {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .device-item:hover { background: var(--surface-2); }
+    .device-item.active {
+      background: rgba(99, 102, 241, 0.11);
+      border-color: rgba(99, 102, 241, 0.35);
+    }
+    .device-avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 16px;
+      position: relative;
+      flex-shrink: 0;
+    }
+    .device-avatar .badge-dot {
+      position: absolute;
+      right: -2px;
+      bottom: -2px;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      border: 2px solid var(--surface);
+      background: #94a3b8;
+    }
+    .device-avatar .badge-dot.online { background: var(--success); }
+    .device-meta { min-width: 0; flex: 1; }
+    .device-name {
+      font-weight: 600;
+      font-size: 14px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .device-sub {
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sidebar-footer {
+      padding: 10px 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Chat Area */
+    .chat-pane {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      background: var(--bg);
+      position: relative;
+    }
+    .chat-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      gap: 10px;
+    }
+    .chat-header-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .back-btn { display: none; }
+
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .empty-state {
+      margin: auto;
+      text-align: center;
+      max-width: 420px;
+      padding: 24px 16px;
+    }
+    .empty-state img { width: 68px; height: 68px; border-radius: 18px; margin-bottom: 14px; box-shadow: var(--shadow); }
+    .empty-state h2 { font-size: 20px; margin-bottom: 8px; }
+    .empty-state p { font-size: 14px; color: var(--muted); line-height: 1.5; margin: 0 0 18px; }
+    .platform-pills {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      margin-bottom: 18px;
+    }
+    .pill {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .pill.highlight {
+      background: rgba(99, 102, 241, 0.12);
+      border-color: rgba(99, 102, 241, 0.3);
+      color: var(--primary);
+    }
+
+    /* Bubbles */
+    .bubble-row { display: flex; flex-direction: column; max-width: 80%; }
+    .bubble-row.me { align-self: flex-end; align-items: flex-end; }
+    .bubble-row.peer { align-self: flex-start; align-items: flex-start; }
+
+    .bubble {
+      padding: 10px 14px;
+      border-radius: 16px;
+      font-size: 14px;
+      line-height: 1.45;
+      word-break: break-word;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    }
+    .bubble-row.me .bubble {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .bubble-row.peer .bubble {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+    }
+
+    .file-card {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 220px;
+      max-width: 300px;
+    }
+    .file-preview-img {
+      width: 100%;
+      max-height: 220px;
+      object-fit: cover;
+      border-radius: 10px;
+      background: rgba(0,0,0,0.1);
+    }
+    .file-title { font-weight: 600; font-size: 13px; word-break: break-all; }
+    .file-status { font-size: 11px; opacity: 0.85; }
+    .progress-track {
+      height: 6px;
+      border-radius: 99px;
+      background: rgba(255,255,255,0.25);
+      overflow: hidden;
+    }
+    .bubble-row.peer .progress-track { background: var(--surface-2); }
+    .progress-fill {
+      height: 100%;
+      background: #fff;
+      width: 0%;
+      transition: width 0.12s linear;
+    }
+    .bubble-row.peer .progress-fill { background: var(--primary); }
+
+    .download-link-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.18);
+      color: inherit;
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 600;
+      border: none;
+      cursor: pointer;
+    }
+    .bubble-row.peer .download-link-btn {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    /* Input Bar */
+    .chat-input-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+    }
+    .chat-input {
+      flex: 1;
+      height: 42px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 0 14px;
+      font-family: inherit;
+      font-size: 14px;
+      outline: none;
+    }
+    .chat-input:focus { border-color: var(--primary); }
+
+    /* Drag & Drop Overlay */
+    .drop-overlay {
+      display: none;
+      position: absolute;
+      inset: 12px;
+      border-radius: 20px;
+      border: 2.5px dashed var(--primary);
+      background: rgba(99, 102, 241, 0.12);
+      backdrop-filter: blur(4px);
+      z-index: 20;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--primary);
+    }
+    .drop-overlay.show { display: flex; }
+
+    /* Modals */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(4px);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 420px;
+      background: var(--surface);
+      border-radius: 22px;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      padding: 20px;
+      max-height: 90dvh;
+      overflow-y: auto;
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .modal-close {
+      background: var(--surface-2);
+      border: none;
+      color: var(--text);
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 16px;
+    }
+    .qr-box {
+      background: #fff;
+      padding: 16px;
+      border-radius: 16px;
+      display: inline-flex;
+      margin: 10px auto;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.08);
+    }
+    .field-input {
+      width: 100%;
+      padding: 11px 13px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 14px;
+      margin-bottom: 10px;
+      outline: none;
+    }
+    .btn-full {
+      width: 100%;
+      padding: 11px 16px;
+      border-radius: 12px;
+      border: none;
+      background: var(--primary);
+      color: #fff;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 6px;
+    }
+    .btn-full.secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .download-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .dl-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      text-decoration: none;
+      color: var(--text);
+    }
+    .dl-card strong { display: block; font-size: 14px; }
+    .dl-card span { font-size: 12px; color: var(--muted); }
+    .dl-badge {
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .ios-step {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      background: var(--surface-2);
+      border-radius: 12px;
+      margin-bottom: 8px;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+    .ios-step-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 82px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 13px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 200;
+      max-width: 90vw;
+      text-align: center;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Responsive Mobile View */
+    @media (max-width: 768px) {
+      .sidebar { width: 100%; }
+      .chat-pane { display: none; width: 100%; }
+      .workspace.mobile-chat-open .sidebar { display: none; }
+      .workspace.mobile-chat-open .chat-pane { display: flex; }
+      .back-btn { display: inline-flex; }
+      .hide-sm { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- PWA Install Banner -->
+    <div id="installBanner" class="install-banner">
+      <div class="install-banner-left">
+        <img src="./icon-192.png" alt="AnyDrop" />
+        <div>
+          <strong style="display:block;font-size:13px;">Install AnyDrop App</strong>
+          <span id="installBannerDesc" style="opacity:0.9;font-size:11px;">Add to Home Screen for fast iOS &amp; Web sharing</span>
+        </div>
+      </div>
+      <div class="install-banner-actions">
+        <button id="bannerInstallBtn" class="btn-install-now">Install</button>
+        <button id="bannerDismissBtn" class="btn-dismiss" aria-label="Dismiss">&times;</button>
+      </div>
+    </div>
+
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <img src="./icon-192.png" alt="AnyDrop Logo" />
+        <div>
+          <div class="brand-title">AnyDrop Web</div>
+          <div class="brand-sub">
+            <span id="relayDot" class="status-dot"></span>
+            <span id="relayStatus">Connecting...</span>
+          </div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="topInstallBtn" class="icon-btn install-pill" title="Install App on Phone or Desktop">
+          📲 <span class="hide-sm">Install App</span>
+        </button>
+        <button id="openAddBtn" class="icon-btn primary" title="Scan QR or Add Device">
+          + <span class="hide-sm">Add Device</span>
+        </button>
+        <button id="openDownloadsBtn" class="icon-btn" title="Download Apps">
+          ⬇ <span class="hide-sm">Apps</span>
+        </button>
+        <button id="themeToggleBtn" class="icon-btn" title="Toggle Dark Mode">🌙</button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <div id="workspace" class="workspace">
+      <!-- Sidebar -->
+      <aside class="sidebar">
+        <div class="sidebar-section">
+          <div class="my-device-card">
+            <div class="my-device-top">
+              <div style="min-width:0;">
+                <div id="myNameDisplay" class="my-device-name">Web Device</div>
+                <div id="myIdDisplay" class="my-device-id">ID: ...</div>
+              </div>
+              <button id="editNameBtn" class="icon-btn" style="height:30px;padding:0 9px;font-size:11px;">Edit</button>
+            </div>
+            <div class="mini-actions">
+              <button id="showMyQrBtn" class="mini-btn primary">My QR Code</button>
+              <button id="copyConnectLinkBtn" class="mini-btn">Copy Link</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="device-list-header">
+          <span>Connected Devices</span>
+          <span id="deviceCount">0</span>
+        </div>
+        <div id="deviceList" class="device-list"></div>
+
+        <div class="sidebar-footer">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+            <input type="checkbox" id="requireApprovalToggle" checked />
+            <span>Require Approval</span>
+          </label>
+          <a href="./privacy-policy.html" target="_blank" style="color:var(--primary);text-decoration:none;">Privacy</a>
+        </div>
+      </aside>
+
+      <!-- Chat & Transfer Pane -->
+      <main id="chatPane" class="chat-pane">
+        <div id="dropOverlay" class="drop-overlay">Drop files here to send via P2P</div>
+
+        <div id="chatHeader" class="chat-header" style="display:none;">
+          <div class="chat-header-left">
+            <button id="mobileBackBtn" class="icon-btn back-btn">←</button>
+            <div id="activeAvatar" class="device-avatar">D</div>
+            <div style="min-width:0;">
+              <div id="activePeerName" class="device-name">Device</div>
+              <div id="activePeerStatus" class="device-sub">Checking...</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button id="pingPeerBtn" class="icon-btn" title="Check Connection">Ping</button>
+            <button id="removePeerBtn" class="icon-btn" title="Remove Device" style="color:var(--danger);">Remove</button>
+          </div>
+        </div>
+
+        <div id="chatMessages" class="chat-messages">
+          <div id="emptyState" class="empty-state">
+            <img src="./icon-192.png" alt="AnyDrop" />
+            <h2>AnyDrop for iOS &amp; Web</h2>
+            <p>
+              Transfer photos, videos, documents &amp; text directly peer-to-peer with <strong>zero server storage</strong> — works <strong>Web ↔ App</strong> and <strong>Web ↔ Web</strong>.
+            </p>
+            <div class="platform-pills">
+              <span class="pill highlight">iOS (Web App)</span>
+              <span class="pill highlight">Web Browser</span>
+              <span class="pill">Android</span>
+              <span class="pill">macOS</span>
+              <span class="pill">Windows</span>
+              <span class="pill">Linux</span>
+            </div>
+            <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+              <button id="emptyScanBtn" class="icon-btn primary" style="height:42px;padding:0 18px;">📷 Scan QR / Add Device</button>
+              <button id="emptyMyQrBtn" class="icon-btn" style="height:42px;padding:0 18px;">Show My QR</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="chatInputBar" class="chat-input-bar" style="display:none;">
+          <input type="file" id="fileInput" multiple style="display:none;" />
+          <button id="attachBtn" class="icon-btn" style="height:42px;padding:0 13px;" title="Send Files">📎</button>
+          <input type="text" id="messageInput" class="chat-input" placeholder="Type a message or attach files..." />
+          <button id="sendMsgBtn" class="icon-btn primary" style="height:42px;padding:0 16px;">Send</button>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Modal: My QR Code -->
+  <div id="myQrModal" class="modal-backdrop">
+    <div class="modal" style="text-align:center;">
+      <div class="modal-header">
+        <h3>My AnyDrop QR</h3>
+        <button class="modal-close" data-close="myQrModal">&times;</button>
+      </div>
+      <p style="font-size:13px;color:var(--muted);margin:0 0 10px;">
+        Scan this QR from AnyDrop on Android, Mac, Windows, Linux, or another browser.
+      </p>
+      <div id="myQrContainer" class="qr-box"></div>
+      <div id="modalMyId" class="my-device-id" style="margin:8px 0 12px;font-size:12px;"></div>
+      <button id="copyIdModalBtn" class="btn-full secondary">Copy Device ID</button>
+      <button id="copyLinkModalBtn" class="btn-full">Copy Direct Connect Link</button>
+    </div>
+  </div>
+
+  <!-- Modal: Add / Scan Device -->
+  <div id="addDeviceModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Connect Device</h3>
+        <button class="modal-close" data-close="addDeviceModal">&times;</button>
+      </div>
+      <div id="qrReaderBox" style="width:100%;border-radius:14px;overflow:hidden;margin-bottom:12px;display:none;"></div>
+      <button id="startScanBtn" class="btn-full" style="margin-bottom:12px;">📷 Scan QR with Camera</button>
+      <div style="text-align:center;font-size:12px;color:var(--muted);margin:8px 0;">— or enter Device ID manually —</div>
+      <input id="manualPeerIdInput" class="field-input" placeholder="Paste Device ID (e.g. a1b2c3d4-...)" />
+      <button id="manualConnectBtn" class="btn-full secondary">Connect by ID</button>
+    </div>
+  </div>
+
+  <!-- Modal: Incoming File Approval -->
+  <div id="approvalModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Incoming Transfer</h3>
+      </div>
+      <p id="approvalDesc" style="font-size:14px;margin:0 0 12px;line-height:1.5;"></p>
+      <div id="approvalFileList" style="font-size:12px;color:var(--muted);background:var(--surface-2);padding:10px 12px;border-radius:12px;max-height:160px;overflow-y:auto;margin-bottom:14px;"></div>
+      <div style="display:flex;gap:10px;">
+        <button id="declineTransferBtn" class="btn-full secondary" style="color:var(--danger);">Decline</button>
+        <button id="acceptTransferBtn" class="btn-full">Accept &amp; Receive</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Install on iOS / Browser Guide -->
+  <div id="iosInstallModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Install AnyDrop App</h3>
+        <button class="modal-close" data-close="iosInstallModal">&times;</button>
+      </div>
+      <p style="font-size:13px;color:var(--muted);margin:0 0 12px;">
+        Install AnyDrop directly onto your iPhone, iPad, or phone Home Screen — no App Store needed!
+      </p>
+      <div class="ios-step">
+        <div class="ios-step-num">1</div>
+        <div>Open this page in <strong>Safari</strong> or <strong>Chrome</strong> on your iPhone / iPad.</div>
+      </div>
+      <div class="ios-step">
+        <div class="ios-step-num">2</div>
+        <div>Tap the <strong>Share</strong> icon (<strong>↑</strong> inside a square) at the bottom (Safari) or top-right address bar (Chrome).</div>
+      </div>
+      <div class="ios-step">
+        <div class="ios-step-num">3</div>
+        <div>Scroll down and tap <strong>Add to Home Screen</strong>, then tap <strong>Add</strong>.</div>
+      </div>
+      <button class="btn-full" data-close="iosInstallModal">Got It</button>
+    </div>
+  </div>
+
+  <!-- Modal: Download Native Apps -->
+  <div id="downloadsModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>AnyDrop for All Platforms</h3>
+        <button class="modal-close" data-close="downloadsModal">&times;</button>
+      </div>
+      <p style="font-size:13px;color:var(--muted);margin:0 0 8px;">
+        Use AnyDrop across Android, iOS (Web App), Web, Mac, Windows &amp; Linux.
+      </p>
+      <div class="download-grid">
+        <a class="dl-card" href="#" id="dlIosWebBtn">
+          <div><strong>iOS (iPhone &amp; iPad) &amp; Web</strong><span>Web App Support Enabled — Install as PWA</span></div>
+          <span class="dl-badge">Install</span>
+        </a>
+        <a class="dl-card" href="https://play.google.com/store/apps/details?id=apps.appanda.anydrop" target="_blank" rel="noopener">
+          <div><strong>Android</strong><span>Google Play Store</span></div>
+          <span class="dl-badge">Play Store</span>
+        </a>
+        <a class="dl-card" href="https://github.com/BulbulH/anydrop-universal-share/releases/latest/download/AnyDrop-macOS.dmg">
+          <div><strong>macOS</strong><span>Apple Silicon &amp; Intel (.dmg)</span></div>
+          <span class="dl-badge">Download</span>
+        </a>
+        <a class="dl-card" href="https://github.com/BulbulH/anydrop-universal-share/releases/latest/download/AnyDrop-Windows-Setup.exe">
+          <div><strong>Windows</strong><span>Windows 10 / 11 Installer (.exe)</span></div>
+          <span class="dl-badge">Download</span>
+        </a>
+        <a class="dl-card" href="https://github.com/BulbulH/anydrop-universal-share/releases/latest/download/AnyDrop-Linux.deb">
+          <div><strong>Linux</strong><span>Ubuntu / Debian (.deb)</span></div>
+          <span class="dl-badge">Download</span>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    // =========================================================
+    // 1. PWA Registration & Install Prompt (Android/Desktop/iOS)
+    // =========================================================
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    let deferredInstallPrompt = null;
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+    const installBanner = document.getElementById('installBanner');
+    const topInstallBtn = document.getElementById('topInstallBtn');
+
+    if (isStandalone) {
+      topInstallBtn.style.display = 'none';
+    } else if (isIOS && !localStorage.getItem('anydrop_install_dismissed')) {
+      document.getElementById('installBannerDesc').textContent = 'Tap Share → Add to Home Screen on iPhone/iPad';
+      installBanner.classList.add('show');
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      if (!isStandalone && !localStorage.getItem('anydrop_install_dismissed')) {
+        installBanner.classList.add('show');
+      }
+    });
+
+    async function triggerInstall() {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice.outcome === 'accepted') {
+          showToast('AnyDrop installed!');
+          installBanner.classList.remove('show');
+          topInstallBtn.style.display = 'none';
+        }
+        deferredInstallPrompt = null;
+      } else {
+        openModal('iosInstallModal');
+      }
+    }
+
+    document.getElementById('bannerInstallBtn').addEventListener('click', triggerInstall);
+    topInstallBtn.addEventListener('click', triggerInstall);
+    document.getElementById('dlIosWebBtn').addEventListener('click', (e) => {
+      e.preventDefault();
+      closeModal('downloadsModal');
+      triggerInstall();
+    });
+    document.getElementById('bannerDismissBtn').addEventListener('click', () => {
+      installBanner.classList.remove('show');
+      localStorage.setItem('anydrop_install_dismissed', '1');
+    });
+
+    // =========================================================
+    // 2. Identity & Persistent State
+    // =========================================================
+    const RELAY_URL = 'https://localchat-server.onrender.com';
+    const ICE_CONFIG = {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+        { urls: 'stun:stun.relay.metered.ca:80' },
+        { urls: 'turn:global.relay.metered.ca:80', username: 'c48a644225e0074ea0545982', credential: 'ffp/qE4f1qRXLRK+' },
+        { urls: 'turn:global.relay.metered.ca:80?transport=tcp', username: 'c48a644225e0074ea0545982', credential: 'ffp/qE4f1qRXLRK+' },
+        { urls: 'turn:global.relay.metered.ca:443', username: 'c48a644225e0074ea0545982', credential: 'ffp/qE4f1qRXLRK+' },
+        { urls: 'turns:global.relay.metered.ca:443?transport=tcp', username: 'c48a644225e0074ea0545982', credential: 'ffp/qE4f1qRXLRK+' }
+      ]
+    };
+
+    function detectDefaultDeviceName() {
+      const ua = navigator.userAgent;
+      if (/iPhone/i.test(ua)) return 'iPhone (Web)';
+      if (/iPad/i.test(ua)) return 'iPad (Web)';
+      if (/Android/i.test(ua)) return 'Android (Web)';
+      if (/Mac/i.test(ua)) return 'Mac (Web)';
+      if (/Win/i.test(ua)) return 'Windows (Web)';
+      if (/Linux/i.test(ua)) return 'Linux (Web)';
+      return 'AnyDrop Web';
+    }
+
+    function generateUuid() {
+      if (crypto && crypto.randomUUID) return crypto.randomUUID();
+      return 'web-' + Math.random().toString(36).slice(2, 10) + '-' + Date.now().toString(36);
+    }
+
+    const myId = localStorage.getItem('anydrop_web_id') || (() => {
+      const id = generateUuid();
+      localStorage.setItem('anydrop_web_id', id);
+      return id;
+    })();
+
+    let myName = localStorage.getItem('anydrop_web_name') || detectDefaultDeviceName();
+    let devices = JSON.parse(localStorage.getItem('anydrop_web_devices') || '{}');
+    let messagesByPeer = {};
+    let activePeerId = null;
+
+    // Pending outgoing file batches keyed by transferId
+    const pendingOutgoingBatches = {};
+    // WebRTC sessions keyed by peerId
+    const webrtcPeers = {};
+    // Pending incoming approval resolver
+    let pendingApproval = null;
+
+    // Theme init
+    if (localStorage.getItem('anydrop_theme') === 'dark') {
+      document.body.classList.add('dark');
+      document.getElementById('themeToggleBtn').textContent = '☀️';
+    }
+
+    document.getElementById('myNameDisplay').textContent = myName;
+    document.getElementById('myIdDisplay').textContent = 'ID: ' + myId;
+
+    function saveDevices() {
+      localStorage.setItem('anydrop_web_devices', JSON.stringify(devices));
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.remove('show'), 2800);
+    }
+
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('open');
+      if (id === 'addDeviceModal') stopQrScanner();
+    }
+
+    document.querySelectorAll('[data-close]').forEach((btn) => {
+      btn.addEventListener('click', () => closeModal(btn.dataset.close));
+    });
+    document.querySelectorAll('.modal-backdrop').forEach((bg) => {
+      bg.addEventListener('click', (e) => {
+        if (e.target === bg && bg.id !== 'approvalModal') closeModal(bg.id);
+      });
+    });
+
+    // =========================================================
+    // 3. Socket.IO Signaling (100% compatible with Flutter App)
+    // =========================================================
+    const socket = io(RELAY_URL, {
+      transports: ['websocket', 'polling'],
+      reconnection: true,
+      reconnectionDelay: 1500
+    });
+
+    function setRelayUi(connected, text) {
+      const dot = document.getElementById('relayDot');
+      dot.classList.remove('online', 'offline');
+      dot.classList.add(connected ? 'online' : 'offline');
+      document.getElementById('relayStatus').textContent = text;
+    }
+
+    socket.on('connect', () => {
+      setRelayUi(true, 'Online Relay Connected');
+      socket.emit('register', { id: myId, name: myName, profileImage: null });
+      const ids = Object.keys(devices);
+      if (ids.length > 0) socket.emit('watch_devices', { ids });
+
+      // Handle ?connect=<peerId> URL parameter
+      const params = new URLSearchParams(window.location.search);
+      const connectId = params.get('connect');
+      if (connectId && connectId !== myId) {
+        addAndPairDevice(connectId.trim());
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+    });
+
+    socket.on('disconnect', () => setRelayUi(false, 'Reconnecting...'));
+    socket.on('connect_error', () => setRelayUi(false, 'Server waking up...'));
+
+    socket.on('device_online', (data) => {
+      if (!data || !data.id || data.id === myId) return;
+      upsertDevice(data.id, data.name || 'Online Device', true);
+    });
+
+    socket.on('device_offline', (id) => {
+      if (devices[id]) {
+        devices[id].online = false;
+        saveDevices();
+        renderDeviceList();
+        if (activePeerId === id) renderChatHeader();
+      }
+    });
+
+    socket.on('receive_message', (data) => {
+      const fromId = data?.from;
+      const payload = data?.payload;
+      if (!fromId || !payload) return;
+
+      const type = payload.type;
+      const pData = payload.data || {};
+
+      if (type === 'pair_hello' || type === 'pair_hello_ack') {
+        upsertDevice(fromId, pData.name || 'AnyDrop Device', true);
+        if (type === 'pair_hello') {
+          sendPairHello(fromId, true);
+        }
+        showToast(`Connected with ${pData.name || 'Device'}`);
+      } else if (type === 'ping_peer') {
+        if (pData.pingId) {
+          socket.emit('send_message', {
+            to: fromId,
+            from: myId,
+            payload: { type: 'ping_peer_ack', data: { pingId: pData.pingId } }
+          });
+        }
+      } else if (type === 'ping_peer_ack') {
+        if (devices[fromId]) {
+          devices[fromId].online = true;
+          renderDeviceList();
+          if (activePeerId === fromId) renderChatHeader();
+        }
+        showToast('Device is Online & Reachable!');
+      } else if (type === 'chat_message') {
+        upsertDevice(fromId, pData.senderName || devices[fromId]?.name || 'Online Device', true);
+        const msgId = String(pData.id || Date.now());
+        addChatMessage(fromId, {
+          id: msgId,
+          isSender: false,
+          text: pData.textContent || '',
+          status: 'completed'
+        });
+        if (pData.id) {
+          socket.emit('send_message', {
+            to: fromId,
+            from: myId,
+            payload: { type: 'message_ack', data: { messageId: pData.id } }
+          });
+        }
+      } else if (type === 'transfer_request') {
+        handleIncomingTransferRequest(fromId, pData);
+      } else if (type === 'transfer_response') {
+        handleTransferResponse(fromId, pData.transferId, !!pData.accepted);
+      }
+    });
+
+    // WebRTC Signaling Events
+    socket.on('webrtc_offer', async (data) => {
+      const fromId = data.from;
+      const peer = getOrCreatePeer(fromId);
+      await peer.init(false);
+      await peer.pc.setRemoteDescription(new RTCSessionDescription({ type: data.type, sdp: data.sdp }));
+      peer.remoteDescSet = true;
+      await peer.flushCandidates();
+      const answer = await peer.pc.createAnswer();
+      await peer.pc.setLocalDescription(answer);
+      socket.emit('webrtc_answer', { to: fromId, from: myId, sdp: answer.sdp, type: answer.type });
+    });
+
+    socket.on('webrtc_answer', async (data) => {
+      const peer = webrtcPeers[data.from];
+      if (!peer || !peer.pc) return;
+      await peer.pc.setRemoteDescription(new RTCSessionDescription({ type: data.type, sdp: data.sdp }));
+      peer.remoteDescSet = true;
+      await peer.flushCandidates();
+    });
+
+    socket.on('webrtc_candidate', async (data) => {
+      const peer = getOrCreatePeer(data.from);
+      const cand = new RTCIceCandidate({
+        candidate: data.candidate,
+        sdpMid: data.sdpMid,
+        sdpMLineIndex: data.sdpMLineIndex
+      });
+      if (!peer.pc || !peer.remoteDescSet) {
+        peer.pendingCandidates.push(cand);
+      } else {
+        try { await peer.pc.addIceCandidate(cand); } catch (_) {}
+      }
+    });
+
+    function sendPairHello(toId, isAck = false) {
+      socket.emit('send_message', {
+        to: toId,
+        from: myId,
+        payload: {
+          type: isAck ? 'pair_hello_ack' : 'pair_hello',
+          data: { id: myId, name: myName, profileImage: null }
+        }
+      });
+    }
+
+    // =========================================================
+    // 4. WebRTC P2P DataChannel Engine (Matches Flutter WebRTCService)
+    // =========================================================
+    function getOrCreatePeer(peerId) {
+      if (!webrtcPeers[peerId]) {
+        webrtcPeers[peerId] = {
+          pc: null,
+          dc: null,
+          remoteDescSet: false,
+          pendingCandidates: [],
+          openResolve: null,
+          openPromise: null,
+          incoming: null,
+          async init(isInitiator) {
+            if (this.dc) { try { this.dc.close(); } catch (_) {} }
+            if (this.pc) { try { this.pc.close(); } catch (_) {} }
+            this.remoteDescSet = false;
+            this.pendingCandidates = [];
+            this.openPromise = new Promise((res) => { this.openResolve = res; });
+
+            this.pc = new RTCPeerConnection(ICE_CONFIG);
+            this.pc.onicecandidate = (e) => {
+              if (e.candidate) {
+                socket.emit('webrtc_candidate', {
+                  to: peerId,
+                  from: myId,
+                  candidate: e.candidate.candidate,
+                  sdpMid: e.candidate.sdpMid,
+                  sdpMLineIndex: e.candidate.sdpMLineIndex
+                });
+              }
+            };
+            this.pc.ondatachannel = (e) => {
+              this.dc = e.channel;
+              this.setupDataChannel();
+            };
+            if (isInitiator) {
+              this.dc = this.pc.createDataChannel('localchat_data');
+              this.setupDataChannel();
+            }
+          },
+          setupDataChannel() {
+            this.dc.binaryType = 'arraybuffer';
+            this.dc.onopen = () => { if (this.openResolve) this.openResolve(true); };
+            this.dc.onclose = () => { if (this.openResolve) this.openResolve(false); };
+            this.dc.onerror = () => { if (this.openResolve) this.openResolve(false); };
+            this.dc.onmessage = (e) => {
+              if (typeof e.data === 'string') {
+                handleDcText(peerId, e.data);
+              } else {
+                handleDcBinary(peerId, e.data);
+              }
+            };
+          },
+          async flushCandidates() {
+            for (const c of this.pendingCandidates) {
+              try { await this.pc.addIceCandidate(c); } catch (_) {}
+            }
+            this.pendingCandidates = [];
+          },
+          async waitForOpen(timeoutMs = 25000) {
+            if (this.dc && this.dc.readyState === 'open') return true;
+            return Promise.race([
+              this.openPromise,
+              new Promise((res) => setTimeout(() => res(false), timeoutMs))
+            ]);
+          }
+        };
+      }
+      return webrtcPeers[peerId];
+    }
+
+    function handleDcText(peerId, text) {
+      let data;
+      try { data = JSON.parse(text); } catch (_) { return; }
+      const peer = getOrCreatePeer(peerId);
+
+      if (data.type === 'text') {
+        addChatMessage(peerId, { id: 'txt_' + Date.now(), isSender: false, text: data.content, status: 'completed' });
+      } else if (data.type === 'file_start') {
+        const msgId = data.messageId || ('rx_' + Date.now());
+        peer.incoming = {
+          msgId,
+          fileName: data.fileName || 'received_file',
+          size: Number(data.size || 0),
+          received: 0,
+          chunks: [],
+          startTime: performance.now(),
+          lastUiTime: 0,
+          lastBytes: 0
+        };
+        addChatMessage(peerId, {
+          id: msgId,
+          isSender: false,
+          fileName: peer.incoming.fileName,
+          fileSize: peer.incoming.size,
+          progress: 0,
+          speedMBps: 0,
+          status: 'receiving'
+        });
+      } else if (data.type === 'file_end') {
+        const inc = peer.incoming;
+        if (!inc) return;
+        const blob = new Blob(inc.chunks);
+        const url = URL.createObjectURL(blob);
+        updateChatMessage(peerId, inc.msgId, {
+          progress: 1,
+          status: 'completed',
+          downloadUrl: url,
+          isImage: /\.(png|jpe?g|gif|webp|bmp)$/i.test(inc.fileName)
+        });
+        // Trigger auto-download on desktop/Android; iOS users also get a 1-tap Save button
+        if (!isIOS) {
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = inc.fileName;
+          a.click();
+        }
+        showToast(`Received: ${inc.fileName}`);
+        peer.incoming = null;
+      }
+    }
+
+    function handleDcBinary(peerId, buffer) {
+      const peer = webrtcPeers[peerId];
+      if (!peer || !peer.incoming) return;
+      const inc = peer.incoming;
+      const chunk = buffer instanceof ArrayBuffer ? buffer : buffer.buffer;
+      inc.chunks.push(chunk);
+      inc.received += chunk.byteLength;
+
+      const now = performance.now();
+      const dt = now - inc.lastUiTime;
+      if (dt >= 120 || inc.received >= inc.size) {
+        const bytesDiff = inc.received - inc.lastBytes;
+        const speedMBps = dt > 0 ? (bytesDiff / (dt / 1000)) / (1024 * 1024) : 0;
+        inc.lastUiTime = now;
+        inc.lastBytes = inc.received;
+        const progress = inc.size > 0 ? Math.min(1, inc.received / inc.size) : 0;
+        updateChatMessage(peerId, inc.msgId, { progress, speedMBps });
+      }
+    }
+
+    async function handleIncomingTransferRequest(fromId, pData) {
+      const senderName = pData.senderName || devices[fromId]?.name || 'Online Device';
+      upsertDevice(fromId, senderName, true);
+      const transferId = pData.transferId || ('tr_' + Date.now());
+
+      // Acknowledge receipt immediately (matches Flutter OnlineService)
+      socket.emit('send_message', {
+        to: fromId,
+        from: myId,
+        payload: { type: 'transfer_request_ack', data: { transferId } }
+      });
+
+      const files = Array.isArray(pData.files) ? pData.files : [];
+      const requireApproval = document.getElementById('requireApprovalToggle').checked;
+
+      let accepted = true;
+      if (requireApproval) {
+        accepted = await askTransferApproval(senderName, files);
+      }
+
+      socket.emit('send_message', {
+        to: fromId,
+        from: myId,
+        payload: { type: 'transfer_response', data: { transferId, accepted } }
+      });
+
+      if (accepted) {
+        selectPeer(fromId);
+        if (pData.message) {
+          addChatMessage(fromId, { id: 'cap_' + Date.now(), isSender: false, text: pData.message, status: 'completed' });
+        }
+      }
+    }
+
+    function askTransferApproval(senderName, files) {
+      return new Promise((resolve) => {
+        pendingApproval = resolve;
+        document.getElementById('approvalDesc').textContent = `${senderName} wants to send you ${files.length} file(s):`;
+        document.getElementById('approvalFileList').innerHTML = files
+          .map((f) => `<div>📄 ${escapeHtml(f.name || 'File')} (${formatBytes(f.size || 0)})</div>`)
+          .join('');
+        openModal('approvalModal');
+      });
+    }
+
+    document.getElementById('acceptTransferBtn').addEventListener('click', () => {
+      closeModal('approvalModal');
+      if (pendingApproval) { pendingApproval(true); pendingApproval = null; }
+    });
+    document.getElementById('declineTransferBtn').addEventListener('click', () => {
+      closeModal('approvalModal');
+      if (pendingApproval) { pendingApproval(false); pendingApproval = null; }
+    });
+
+    async function sendFilesToActivePeer(fileList) {
+      if (!activePeerId || !fileList || fileList.length === 0) return;
+      if (!socket.connected) {
+        showToast('Not connected to relay server yet.');
+        return;
+      }
+
+      const peerId = activePeerId;
+      const files = Array.from(fileList);
+      const transferId = 'tr_' + Date.now();
+      const batch = [];
+
+      files.forEach((file, idx) => {
+        const msgId = `${Date.now()}${idx}`;
+        batch.push({ file, msgId });
+        addChatMessage(peerId, {
+          id: msgId,
+          isSender: true,
+          fileName: file.name,
+          fileSize: file.size,
+          progress: 0,
+          speedMBps: 0,
+          status: 'waiting'
+        });
+      });
+
+      pendingOutgoingBatches[transferId] = { peerId, batch };
+
+      socket.emit('send_message', {
+        to: peerId,
+        from: myId,
+        payload: {
+          type: 'transfer_request',
+          data: {
+            transferId,
+            senderName: myName,
+            files: batch.map((b) => ({ id: b.msgId, name: b.file.name, size: b.file.size })),
+            message: null
+          }
+        }
+      });
+    }
+
+    async function handleTransferResponse(fromId, transferId, accepted) {
+      const entry = pendingOutgoingBatches[transferId];
+      if (!entry) return;
+      delete pendingOutgoingBatches[transferId];
+
+      if (!accepted) {
+        entry.batch.forEach((b) => updateChatMessage(fromId, b.msgId, { status: 'declined' }));
+        showToast('Transfer declined by receiver.');
+        return;
+      }
+
+      const peer = getOrCreatePeer(fromId);
+      await peer.init(true);
+      const offer = await peer.pc.createOffer();
+      await peer.pc.setLocalDescription(offer);
+      socket.emit('webrtc_offer', { to: fromId, from: myId, sdp: offer.sdp, type: offer.type });
+
+      const isOpen = await peer.waitForOpen(25000);
+      if (!isOpen) {
+        entry.batch.forEach((b) => updateChatMessage(fromId, b.msgId, { status: 'failed' }));
+        showToast('P2P connection failed (NAT/Firewall).');
+        return;
+      }
+
+      for (const item of entry.batch) {
+        updateChatMessage(fromId, item.msgId, { status: 'sending', progress: 0 });
+        const ok = await sendSingleFileOverDc(peer.dc, item.file, item.msgId, (progress, speedMBps) => {
+          updateChatMessage(fromId, item.msgId, { progress, speedMBps });
+        });
+        updateChatMessage(fromId, item.msgId, { status: ok ? 'completed' : 'failed', progress: ok ? 1 : 0 });
+      }
+    }
+
+    async function sendSingleFileOverDc(dc, file, messageId, onProgress) {
+      if (!dc || dc.readyState !== 'open') return false;
+      const CHUNK_SIZE = 16 * 1024;
+      const MAX_BUFFERED = 256 * 1024;
+
+      dc.send(JSON.stringify({
+        type: 'file_start',
+        messageId,
+        fileName: file.name,
+        size: file.size
+      }));
+
+      let offset = 0;
+      let lastUiTime = performance.now();
+      let lastBytes = 0;
+
+      try {
+        while (offset < file.size) {
+          if (dc.readyState !== 'open') return false;
+          while (dc.bufferedAmount > MAX_BUFFERED) {
+            await new Promise((r) => setTimeout(r, 15));
+            if (dc.readyState !== 'open') return false;
+          }
+          const slice = file.slice(offset, offset + CHUNK_SIZE);
+          const buf = await slice.arrayBuffer();
+          dc.send(buf);
+          offset += buf.byteLength;
+
+          const now = performance.now();
+          const dt = now - lastUiTime;
+          if (dt >= 120 || offset >= file.size) {
+            const bytesDiff = offset - lastBytes;
+            const speedMBps = dt > 0 ? (bytesDiff / (dt / 1000)) / (1024 * 1024) : 0;
+            lastUiTime = now;
+            lastBytes = offset;
+            onProgress(file.size > 0 ? Math.min(1, offset / file.size) : 1, speedMBps);
+          }
+        }
+        dc.send(JSON.stringify({
+          type: 'file_end',
+          messageId,
+          fileName: file.name,
+          size: file.size
+        }));
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    // =========================================================
+    // 5. Device & Chat UI Rendering
+    // =========================================================
+    function upsertDevice(id, name, online) {
+      const existing = devices[id] || { id, name: name || 'AnyDrop Device', online: false };
+      devices[id] = {
+        id,
+        name: name && !name.startsWith('Added Device') ? name : existing.name,
+        online: online !== undefined ? online : existing.online
+      };
+      saveDevices();
+      renderDeviceList();
+      if (activePeerId === id) renderChatHeader();
+    }
+
+    function addAndPairDevice(peerId) {
+      if (!peerId || peerId === myId) {
+        showToast('Invalid Device ID');
+        return;
+      }
+      if (!devices[peerId]) {
+        upsertDevice(peerId, `Device (${peerId.slice(0, 6)})`, false);
+      }
+      socket.emit('watch_devices', { ids: Object.keys(devices) });
+      sendPairHello(peerId, false);
+      selectPeer(peerId);
+      showToast('Pairing request sent!');
+    }
+
+    function selectPeer(peerId) {
+      activePeerId = peerId;
+      document.getElementById('workspace').classList.add('mobile-chat-open');
+      document.getElementById('chatHeader').style.display = 'flex';
+      document.getElementById('chatInputBar').style.display = 'flex';
+      renderDeviceList();
+      renderChatHeader();
+      renderMessages();
+    }
+
+    function renderDeviceList() {
+      const listEl = document.getElementById('deviceList');
+      const items = Object.values(devices);
+      document.getElementById('deviceCount').textContent = String(items.length);
+
+      if (items.length === 0) {
+        listEl.innerHTML = `<div style="text-align:center;color:var(--muted);font-size:13px;padding:24px 12px;">
+          No devices paired yet.<br/>Tap <strong>+ Add Device</strong> to scan a QR code.
+        </div>`;
+        return;
+      }
+
+      listEl.innerHTML = items.map((d) => `
+        <div class="device-item ${activePeerId === d.id ? 'active' : ''}" data-peer="${escapeHtml(d.id)}">
+          <div class="device-avatar">
+            ${escapeHtml((d.name || 'D')[0].toUpperCase())}
+            <span class="badge-dot ${d.online ? 'online' : ''}"></span>
+          </div>
+          <div class="device-meta">
+            <div class="device-name">${escapeHtml(d.name)}</div>
+            <div class="device-sub">${d.online ? 'Online • Ready' : 'Paired • Offline'}</div>
+          </div>
+        </div>
+      `).join('');
+
+      listEl.querySelectorAll('.device-item').forEach((el) => {
+        el.addEventListener('click', () => selectPeer(el.dataset.peer));
+      });
+    }
+
+    function renderChatHeader() {
+      const d = devices[activePeerId];
+      if (!d) return;
+      document.getElementById('activeAvatar').textContent = (d.name || 'D')[0].toUpperCase();
+      document.getElementById('activePeerName').textContent = d.name;
+      document.getElementById('activePeerStatus').textContent = d.online ? 'Online • P2P Ready' : 'Offline (Tap Ping to check)';
+    }
+
+    function addChatMessage(peerId, msg) {
+      if (!messagesByPeer[peerId]) messagesByPeer[peerId] = [];
+      messagesByPeer[peerId].push(msg);
+      if (activePeerId === peerId) renderMessages();
+    }
+
+    function updateChatMessage(peerId, msgId, patch) {
+      const arr = messagesByPeer[peerId];
+      if (!arr) return;
+      const idx = arr.findIndex((m) => m.id === msgId);
+      if (idx === -1) return;
+      arr[idx] = { ...arr[idx], ...patch };
+      if (activePeerId === peerId) renderMessages();
+    }
+
+    function renderMessages() {
+      const box = document.getElementById('chatMessages');
+      if (!activePeerId) return;
+      const msgs = messagesByPeer[activePeerId] || [];
+
+      if (msgs.length === 0) {
+        box.innerHTML = `<div style="margin:auto;text-align:center;color:var(--muted);font-size:13px;">
+          Connected! Send a text message or tap 📎 to transfer files.
+        </div>`;
+        return;
+      }
+
+      box.innerHTML = msgs.map((m) => {
+        const cls = m.isSender ? 'me' : 'peer';
+        if (m.fileName) {
+          const pct = Math.round((m.progress || 0) * 100);
+          const speed = m.speedMBps ? ` (${m.speedMBps.toFixed(1)} MB/s)` : '';
+          let statusLabel = '';
+          if (m.status === 'waiting') statusLabel = 'Waiting for approval...';
+          else if (m.status === 'sending') statusLabel = `Sending ${pct}%${speed}`;
+          else if (m.status === 'receiving') statusLabel = `Receiving ${pct}%${speed}`;
+          else if (m.status === 'completed') statusLabel = m.isSender ? 'Sent ✓' : `Received (${formatBytes(m.fileSize || 0)})`;
+          else if (m.status === 'declined') statusLabel = 'Declined';
+          else if (m.status === 'failed') statusLabel = 'Transfer failed';
+
+          const previewHtml = m.isImage && m.downloadUrl
+            ? `<img class="file-preview-img" src="${m.downloadUrl}" alt="${escapeHtml(m.fileName)}" />`
+            : '';
+          const progressHtml = (m.status === 'sending' || m.status === 'receiving')
+            ? `<div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>`
+            : '';
+          const dlBtnHtml = m.downloadUrl
+            ? `<a class="download-link-btn" href="${m.downloadUrl}" download="${escapeHtml(m.fileName)}">⬇ Save / Download File</a>`
+            : '';
+
+          return `<div class="bubble-row ${cls}">
+            <div class="bubble">
+              <div class="file-card">
+                ${previewHtml}
+                <div class="file-title">📄 ${escapeHtml(m.fileName)}</div>
+                ${progressHtml}
+                <div class="file-status">${statusLabel}</div>
+                ${dlBtnHtml}
+              </div>
+            </div>
+          </div>`;
+        }
+        return `<div class="bubble-row ${cls}"><div class="bubble">${escapeHtml(m.text || '')}</div></div>`;
+      }).join('');
+
+      box.scrollTop = box.scrollHeight;
+    }
+
+    // =========================================================
+    // 6. UI Event Listeners & QR Scanner
+    // =========================================================
+    function sendTextMessage() {
+      const input = document.getElementById('messageInput');
+      const text = input.value.trim();
+      if (!text || !activePeerId) return;
+      input.value = '';
+
+      const msgId = 'msg_' + Date.now();
+      addChatMessage(activePeerId, { id: msgId, isSender: true, text, status: 'completed' });
+
+      socket.emit('send_message', {
+        to: activePeerId,
+        from: myId,
+        payload: {
+          type: 'chat_message',
+          data: {
+            id: msgId,
+            deviceId: myId,
+            senderName: myName,
+            fileName: null,
+            filePath: null,
+            textContent: text,
+            isSender: true,
+            progress: 1.0,
+            speedMBps: 0.0,
+            etaSeconds: 0,
+            status: 2,
+            isSaved: true,
+            retryCount: 0,
+            nextRetryAtMs: null,
+            retryIntervalMinutes: 15
+          }
+        }
+      });
+    }
+
+    document.getElementById('sendMsgBtn').addEventListener('click', sendTextMessage);
+    document.getElementById('messageInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') sendTextMessage();
+    });
+
+    const fileInput = document.getElementById('fileInput');
+    document.getElementById('attachBtn').addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files.length > 0) {
+        sendFilesToActivePeer(e.target.files);
+        fileInput.value = '';
+      }
+    });
+
+    // Drag & Drop support on desktop browsers
+    const chatPane = document.getElementById('chatPane');
+    const dropOverlay = document.getElementById('dropOverlay');
+    chatPane.addEventListener('dragover', (e) => {
+      if (!activePeerId) return;
+      e.preventDefault();
+      dropOverlay.classList.add('show');
+    });
+    chatPane.addEventListener('dragleave', (e) => {
+      if (e.target === dropOverlay) dropOverlay.classList.remove('show');
+    });
+    chatPane.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropOverlay.classList.remove('show');
+      if (activePeerId && e.dataTransfer.files.length > 0) {
+        sendFilesToActivePeer(e.dataTransfer.files);
+      }
+    });
+
+    // My QR Code modal
+    let qrRendered = false;
+    function openMyQr() {
+      if (!qrRendered) {
+        document.getElementById('myQrContainer').innerHTML = '';
+        new QRCode(document.getElementById('myQrContainer'), {
+          text: myId,
+          width: 200,
+          height: 200,
+          colorDark: '#0f172a',
+          colorLight: '#ffffff'
+        });
+        document.getElementById('modalMyId').textContent = myId;
+        qrRendered = true;
+      }
+      openModal('myQrModal');
+    }
+
+    document.getElementById('showMyQrBtn').addEventListener('click', openMyQr);
+    document.getElementById('emptyMyQrBtn').addEventListener('click', openMyQr);
+
+    function getDirectConnectLink() {
+      return `${window.location.origin}${window.location.pathname}?connect=${encodeURIComponent(myId)}`;
+    }
+
+    document.getElementById('copyConnectLinkBtn').addEventListener('click', () => {
+      navigator.clipboard.writeText(getDirectConnectLink()).then(() => showToast('Direct connect link copied!'));
+    });
+    document.getElementById('copyLinkModalBtn').addEventListener('click', () => {
+      navigator.clipboard.writeText(getDirectConnectLink()).then(() => showToast('Direct connect link copied!'));
+    });
+    document.getElementById('copyIdModalBtn').addEventListener('click', () => {
+      navigator.clipboard.writeText(myId).then(() => showToast('Device ID copied!'));
+    });
+
+    // Add Device & QR Scanner
+    let html5QrScanner = null;
+    async function stopQrScanner() {
+      if (html5QrScanner) {
+        try { await html5QrScanner.stop(); } catch (_) {}
+        html5QrScanner = null;
+      }
+      document.getElementById('qrReaderBox').style.display = 'none';
+    }
+
+    document.getElementById('openAddBtn').addEventListener('click', () => openModal('addDeviceModal'));
+    document.getElementById('emptyScanBtn').addEventListener('click', () => openModal('addDeviceModal'));
+
+    document.getElementById('startScanBtn').addEventListener('click', async () => {
+      const box = document.getElementById('qrReaderBox');
+      box.style.display = 'block';
+      try {
+        html5QrScanner = new Html5Qrcode('qrReaderBox');
+        await html5QrScanner.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          (decodedText) => {
+            let scannedId = decodedText.trim();
+            try {
+              const u = new URL(scannedId);
+              if (u.searchParams.get('connect')) scannedId = u.searchParams.get('connect');
+            } catch (_) {}
+            closeModal('addDeviceModal');
+            addAndPairDevice(scannedId);
+          }
+        );
+      } catch (err) {
+        showToast('Camera permission denied or unavailable. Enter ID manually.');
+        box.style.display = 'none';
+      }
+    });
+
+    document.getElementById('manualConnectBtn').addEventListener('click', () => {
+      const val = document.getElementById('manualPeerIdInput').value.trim();
+      if (!val) return;
+      document.getElementById('manualPeerIdInput').value = '';
+      closeModal('addDeviceModal');
+      addAndPairDevice(val);
+    });
+
+    // Other Controls
+    document.getElementById('mobileBackBtn').addEventListener('click', () => {
+      document.getElementById('workspace').classList.remove('mobile-chat-open');
+    });
+    document.getElementById('editNameBtn').addEventListener('click', () => {
+      const next = prompt('Enter your device name:', myName);
+      if (next && next.trim()) {
+        myName = next.trim();
+        localStorage.setItem('anydrop_web_name', myName);
+        document.getElementById('myNameDisplay').textContent = myName;
+        socket.emit('register', { id: myId, name: myName, profileImage: null });
+        showToast('Device name updated');
+      }
+    });
+    document.getElementById('pingPeerBtn').addEventListener('click', () => {
+      if (!activePeerId) return;
+      socket.emit('send_message', {
+        to: activePeerId,
+        from: myId,
+        payload: { type: 'ping_peer', data: { pingId: 'ping_' + Date.now() } }
+      });
+      showToast('Pinging device...');
+    });
+    document.getElementById('removePeerBtn').addEventListener('click', () => {
+      if (!activePeerId) return;
+      delete devices[activePeerId];
+      saveDevices();
+      activePeerId = null;
+      document.getElementById('workspace').classList.remove('mobile-chat-open');
+      document.getElementById('chatHeader').style.display = 'none';
+      document.getElementById('chatInputBar').style.display = 'none';
+      document.getElementById('chatMessages').innerHTML = '';
+      renderDeviceList();
+      showToast('Device removed');
+    });
+    document.getElementById('openDownloadsBtn').addEventListener('click', () => openModal('downloadsModal'));
+    document.getElementById('themeToggleBtn').addEventListener('click', () => {
+      const isDark = document.body.classList.toggle('dark');
+      localStorage.setItem('anydrop_theme', isDark ? 'dark' : 'light');
+      document.getElementById('themeToggleBtn').textContent = isDark ? '☀️' : '🌙';
+    });
+
+    function formatBytes(bytes) {
+      if (!bytes) return '0 B';
+      const units = ['B', 'KB', 'MB', 'GB'];
+      let i = 0;
+      let v = bytes;
+      while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+      return `${v.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    renderDeviceList();
+  </script>
+</body>
+</html>
