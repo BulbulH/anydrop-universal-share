@@ -354,6 +354,21 @@
     .chat-header-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .back-btn { display: none; }
 
+    .download-all-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 16px;
+      background: rgba(99, 102, 241, 0.08);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      flex-wrap: wrap;
+    }
+    .download-all-bar.show { display: flex; }
+    .download-all-info { color: var(--text); font-weight: 500; }
+    .download-all-actions { display: flex; align-items: center; gap: 8px; }
+
     .chat-messages {
       flex: 1;
       overflow-y: auto;
@@ -770,6 +785,14 @@
           </div>
         </div>
 
+        <div id="downloadAllBar" class="download-all-bar">
+          <span id="downloadAllInfo" class="download-all-info">0 files saved in storage</span>
+          <div class="download-all-actions">
+            <button id="downloadAllBtn" class="icon-btn primary" style="height:30px;padding:0 12px;font-size:12px;">⬇ Download All</button>
+            <button id="clearPeerStorageBtn" class="icon-btn" style="height:30px;padding:0 10px;font-size:11px;color:var(--danger);">Clear</button>
+          </div>
+        </div>
+
         <div id="chatMessages" class="chat-messages">
           <div id="emptyState" class="empty-state">
             <img src="./icon-192.png" alt="AnyDrop" />
@@ -1101,6 +1124,7 @@
         devices[id].online = false;
         saveDevices();
         renderDeviceList();
+    restoreSavedFilesFromDisk();
         if (activePeerId === id) renderChatHeader();
       }
     });
@@ -1131,6 +1155,7 @@
         if (devices[fromId]) {
           devices[fromId].online = true;
           renderDeviceList();
+    restoreSavedFilesFromDisk();
           if (activePeerId === fromId) renderChatHeader();
         }
         showToast('Device is Online & Reachable!');
@@ -1204,7 +1229,172 @@
     }
 
     // =========================================================
-    // 4. WebRTC P2P DataChannel Engine (Matches Flutter WebRTCService)
+    // 4A. IndexedDB Disk Storage Engine (Zero RAM accumulation)
+    // =========================================================
+    const DISK_CHUNK_FLUSH_BYTES = 2 * 1024 * 1024; // Flush to disk every 2 MB
+    let diskDbPromise = null;
+
+    function openDiskDb() {
+      if (diskDbPromise) return diskDbPromise;
+      diskDbPromise = new Promise((resolve, reject) => {
+        const req = indexedDB.open('anydrop_disk_v1', 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains('chunks')) {
+            const cs = db.createObjectStore('chunks', { keyPath: 'key' });
+            cs.createIndex('byFile', 'fileKey', { unique: false });
+          }
+          if (!db.objectStoreNames.contains('files')) {
+            const fs = db.createObjectStore('files', { keyPath: 'fileKey' });
+            fs.createIndex('byPeer', 'peerId', { unique: false });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      return diskDbPromise;
+    }
+
+    async function saveChunkToDisk(fileKey, chunkIndex, blob) {
+      const db = await openDiskDb();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('chunks', 'readwrite');
+        tx.objectStore('chunks').put({ key: `${fileKey}_${chunkIndex}`, fileKey, chunkIndex, blob });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function saveFileMetaToDisk(meta) {
+      const db = await openDiskDb();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('files', 'readwrite');
+        tx.objectStore('files').put(meta);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    }
+
+    async function readFileBlobFromDisk(fileKey) {
+      const db = await openDiskDb();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('chunks', 'readonly');
+        const idx = tx.objectStore('chunks').index('byFile');
+        const req = idx.getAll(IDBKeyRange.only(fileKey));
+        req.onsuccess = () => {
+          const rows = (req.result || []).sort((a, b) => a.chunkIndex - b.chunkIndex);
+          if (rows.length === 0) return resolve(null);
+          resolve(new Blob(rows.map((r) => r.blob)));
+        };
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function deletePeerFilesFromDisk(peerId) {
+      const db = await openDiskDb();
+      const metas = await new Promise((resolve, reject) => {
+        const tx = db.transaction('files', 'readonly');
+        const req = tx.objectStore('files').index('byPeer').getAll(IDBKeyRange.only(peerId));
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+      for (const meta of metas) {
+        await new Promise((resolve) => {
+          const tx = db.transaction(['files', 'chunks'], 'readwrite');
+          tx.objectStore('files').delete(meta.fileKey);
+          const idx = tx.objectStore('chunks').index('byFile');
+          const curReq = idx.openCursor(IDBKeyRange.only(meta.fileKey));
+          curReq.onsuccess = (e) => {
+            const cur = e.target.result;
+            if (cur) { cur.delete(); cur.continue(); }
+          };
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        });
+      }
+    }
+
+    async function restoreSavedFilesFromDisk() {
+      try {
+        const db = await openDiskDb();
+        const allMetas = await new Promise((resolve, reject) => {
+          const tx = db.transaction('files', 'readonly');
+          const req = tx.objectStore('files').getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => reject(req.error);
+        });
+        allMetas.sort((a, b) => (a.savedAt || 0) - (b.savedAt || 0));
+        for (const meta of allMetas) {
+          if (!messagesByPeer[meta.peerId]) messagesByPeer[meta.peerId] = [];
+          messagesByPeer[meta.peerId].push({
+            id: meta.msgId,
+            fileKey: meta.fileKey,
+            isSender: false,
+            fileName: meta.fileName,
+            fileSize: meta.fileSize,
+            progress: 1,
+            status: 'completed',
+            storedOnDisk: true,
+            isImage: meta.isImage,
+            thumbUrl: meta.thumbUrl || null
+          });
+        }
+        if (activePeerId) renderMessages();
+      } catch (_) {}
+    }
+
+    function createImageThumb(blob) {
+      return new Promise((resolve) => {
+        if (!blob || blob.size > 12 * 1024 * 1024) return resolve(null);
+        const url = URL.createObjectURL(blob);
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const maxDim = 320;
+            const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+            const w = Math.max(1, Math.round(img.width * scale));
+            const h = Math.max(1, Math.round(img.height * scale));
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+            URL.revokeObjectURL(url);
+            resolve(dataUrl);
+          } catch (_) {
+            URL.revokeObjectURL(url);
+            resolve(null);
+          }
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+        img.src = url;
+      });
+    }
+
+    async function downloadStoredFile(fileKey, fileName) {
+      try {
+        const blob = await readFileBlobFromDisk(fileKey);
+        if (!blob) {
+          showToast('File not found in browser storage.');
+          return false;
+        }
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName || 'download';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        return true;
+      } catch (e) {
+        showToast('Failed to read file from storage.');
+        return false;
+      }
+    }
+
+    // =========================================================
+    // 4B. WebRTC P2P DataChannel Engine (Matches Flutter WebRTCService)
     // =========================================================
     function getOrCreatePeer(peerId) {
       if (!webrtcPeers[peerId]) {
@@ -1284,45 +1474,77 @@
         addChatMessage(peerId, { id: 'txt_' + Date.now(), isSender: false, text: data.content, status: 'completed' });
       } else if (data.type === 'file_start') {
         const msgId = data.messageId || ('rx_' + Date.now());
+        const fileKey = `${peerId}_${msgId}_${Date.now()}`;
         peer.incoming = {
           msgId,
+          fileKey,
           fileName: data.fileName || 'received_file',
           size: Number(data.size || 0),
           received: 0,
-          chunks: [],
+          ramChunks: [],
+          ramBytes: 0,
+          chunkIndex: 0,
+          writeChain: Promise.resolve(),
           startTime: performance.now(),
           lastUiTime: 0,
           lastBytes: 0
         };
         addChatMessage(peerId, {
           id: msgId,
+          fileKey,
           isSender: false,
           fileName: peer.incoming.fileName,
           fileSize: peer.incoming.size,
           progress: 0,
           speedMBps: 0,
-          status: 'receiving'
+          status: 'receiving',
+          storedOnDisk: false
         });
       } else if (data.type === 'file_end') {
         const inc = peer.incoming;
         if (!inc) return;
-        const blob = new Blob(inc.chunks);
-        const url = URL.createObjectURL(blob);
-        updateChatMessage(peerId, inc.msgId, {
-          progress: 1,
-          status: 'completed',
-          downloadUrl: url,
-          isImage: /\.(png|jpe?g|gif|webp|bmp)$/i.test(inc.fileName)
-        });
-        // Trigger auto-download on desktop/Android; iOS users also get a 1-tap Save button
-        if (!isIOS) {
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = inc.fileName;
-          a.click();
-        }
-        showToast(`Received: ${inc.fileName}`);
         peer.incoming = null;
+
+        // Flush any remaining RAM bytes straight to IndexedDB disk storage
+        if (inc.ramChunks.length > 0) {
+          const finalBlob = new Blob(inc.ramChunks);
+          const idx = inc.chunkIndex++;
+          inc.ramChunks = [];
+          inc.ramBytes = 0;
+          inc.writeChain = inc.writeChain.then(() => saveChunkToDisk(inc.fileKey, idx, finalBlob));
+        }
+
+        inc.writeChain.then(async () => {
+          const isImage = /\.(png|jpe?g|gif|webp|bmp)$/i.test(inc.fileName);
+          let thumbUrl = null;
+          if (isImage && inc.size <= 12 * 1024 * 1024) {
+            const imgBlob = await readFileBlobFromDisk(inc.fileKey);
+            thumbUrl = await createImageThumb(imgBlob);
+          }
+          await saveFileMetaToDisk({
+            fileKey: inc.fileKey,
+            peerId,
+            msgId: inc.msgId,
+            fileName: inc.fileName,
+            fileSize: inc.size || inc.received,
+            chunkCount: inc.chunkIndex,
+            isImage,
+            thumbUrl,
+            savedAt: Date.now()
+          });
+          updateChatMessage(peerId, inc.msgId, {
+            progress: 1,
+            status: 'completed',
+            storedOnDisk: true,
+            fileKey: inc.fileKey,
+            isImage,
+            thumbUrl
+          });
+          showToast(`Saved to app storage: ${inc.fileName}`);
+        }).catch(() => {
+          updateChatMessage(peerId, inc.msgId, { status: 'failed' });
+          showToast(`Storage error saving ${inc.fileName}`);
+        });
       }
     }
 
@@ -1331,8 +1553,18 @@
       if (!peer || !peer.incoming) return;
       const inc = peer.incoming;
       const chunk = buffer instanceof ArrayBuffer ? buffer : buffer.buffer;
-      inc.chunks.push(chunk);
+      inc.ramChunks.push(chunk);
+      inc.ramBytes += chunk.byteLength;
       inc.received += chunk.byteLength;
+
+      // Flush every 2 MB to IndexedDB disk so RAM stays near zero
+      if (inc.ramBytes >= DISK_CHUNK_FLUSH_BYTES) {
+        const partBlob = new Blob(inc.ramChunks);
+        const idx = inc.chunkIndex++;
+        inc.ramChunks = [];
+        inc.ramBytes = 0;
+        inc.writeChain = inc.writeChain.then(() => saveChunkToDisk(inc.fileKey, idx, partBlob));
+      }
 
       const now = performance.now();
       const dt = now - inc.lastUiTime;
@@ -1538,6 +1770,7 @@
       };
       saveDevices();
       renderDeviceList();
+    restoreSavedFilesFromDisk();
       if (activePeerId === id) renderChatHeader();
     }
 
@@ -1561,6 +1794,7 @@
       document.getElementById('chatHeader').style.display = 'flex';
       document.getElementById('chatInputBar').style.display = 'flex';
       renderDeviceList();
+    restoreSavedFilesFromDisk();
       renderChatHeader();
       renderMessages();
     }
@@ -1618,10 +1852,27 @@
       if (activePeerId === peerId) renderMessages();
     }
 
+    function updateDownloadAllBar() {
+      const bar = document.getElementById('downloadAllBar');
+      if (!activePeerId) { bar.classList.remove('show'); return; }
+      const receivedFiles = (messagesByPeer[activePeerId] || []).filter(
+        (m) => !m.isSender && m.storedOnDisk && m.fileKey && m.status === 'completed'
+      );
+      if (receivedFiles.length === 0) {
+        bar.classList.remove('show');
+        return;
+      }
+      const totalBytes = receivedFiles.reduce((sum, m) => sum + (m.fileSize || 0), 0);
+      document.getElementById('downloadAllInfo').textContent =
+        `💾 ${receivedFiles.length} file${receivedFiles.length > 1 ? 's' : ''} saved in storage (${formatBytes(totalBytes)})`;
+      bar.classList.add('show');
+    }
+
     function renderMessages() {
       const box = document.getElementById('chatMessages');
       if (!activePeerId) return;
       const msgs = messagesByPeer[activePeerId] || [];
+      updateDownloadAllBar();
 
       if (msgs.length === 0) {
         box.innerHTML = `<div style="margin:auto;text-align:center;color:var(--muted);font-size:13px;">
@@ -1638,19 +1889,19 @@
           let statusLabel = '';
           if (m.status === 'waiting') statusLabel = 'Waiting for approval...';
           else if (m.status === 'sending') statusLabel = `Sending ${pct}%${speed}`;
-          else if (m.status === 'receiving') statusLabel = `Receiving ${pct}%${speed}`;
-          else if (m.status === 'completed') statusLabel = m.isSender ? 'Sent ✓' : `Received (${formatBytes(m.fileSize || 0)})`;
+          else if (m.status === 'receiving') statusLabel = `Receiving to storage ${pct}%${speed}`;
+          else if (m.status === 'completed') statusLabel = m.isSender ? 'Sent ✓' : `Saved in storage (${formatBytes(m.fileSize || 0)})`;
           else if (m.status === 'declined') statusLabel = 'Declined';
           else if (m.status === 'failed') statusLabel = 'Transfer failed';
 
-          const previewHtml = m.isImage && m.downloadUrl
-            ? `<img class="file-preview-img" src="${m.downloadUrl}" alt="${escapeHtml(m.fileName)}" />`
+          const previewHtml = m.isImage && m.thumbUrl
+            ? `<img class="file-preview-img" src="${m.thumbUrl}" alt="${escapeHtml(m.fileName)}" />`
             : '';
           const progressHtml = (m.status === 'sending' || m.status === 'receiving')
             ? `<div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>`
             : '';
-          const dlBtnHtml = m.downloadUrl
-            ? `<a class="download-link-btn" href="${m.downloadUrl}" download="${escapeHtml(m.fileName)}">⬇ Save / Download File</a>`
+          const dlBtnHtml = m.storedOnDisk && m.fileKey
+            ? `<button class="download-link-btn js-save-file" data-file-key="${escapeHtml(m.fileKey)}" data-file-name="${escapeHtml(m.fileName)}">⬇ Save / Download</button>`
             : '';
 
           return `<div class="bubble-row ${cls}">
@@ -1668,8 +1919,34 @@
         return `<div class="bubble-row ${cls}"><div class="bubble">${escapeHtml(m.text || '')}</div></div>`;
       }).join('');
 
+      box.querySelectorAll('.js-save-file').forEach((btn) => {
+        btn.addEventListener('click', () => downloadStoredFile(btn.dataset.fileKey, btn.dataset.fileName));
+      });
+
       box.scrollTop = box.scrollHeight;
     }
+
+    document.getElementById('downloadAllBtn').addEventListener('click', async () => {
+      if (!activePeerId) return;
+      const files = (messagesByPeer[activePeerId] || []).filter(
+        (m) => !m.isSender && m.storedOnDisk && m.fileKey && m.status === 'completed'
+      );
+      if (files.length === 0) return;
+      showToast(`Downloading ${files.length} file(s)...`);
+      for (const f of files) {
+        await downloadStoredFile(f.fileKey, f.fileName);
+        await new Promise((r) => setTimeout(r, 380));
+      }
+      showToast(`Finished downloading ${files.length} file(s)!`);
+    });
+
+    document.getElementById('clearPeerStorageBtn').addEventListener('click', async () => {
+      if (!activePeerId) return;
+      await deletePeerFilesFromDisk(activePeerId);
+      messagesByPeer[activePeerId] = (messagesByPeer[activePeerId] || []).filter((m) => !m.storedOnDisk);
+      renderMessages();
+      showToast('Cleared saved files from browser storage.');
+    });
 
     // =========================================================
     // 6. UI Event Listeners & QR Scanner
@@ -1855,6 +2132,7 @@
       document.getElementById('chatInputBar').style.display = 'none';
       document.getElementById('chatMessages').innerHTML = '';
       renderDeviceList();
+    restoreSavedFilesFromDisk();
       showToast('Device removed');
     });
     document.getElementById('openDownloadsBtn').addEventListener('click', () => openModal('downloadsModal'));
@@ -1878,6 +2156,7 @@
     }
 
     renderDeviceList();
+    restoreSavedFilesFromDisk();
   </script>
 </body>
 </html>
